@@ -301,16 +301,20 @@ Recommended target set:
 | Target | Core | Why it is needed |
 |---|---|---|
 | STM32F103 high-density (RCT6/VET6/ZET6) | Cortex-M3 | primary bring-up: SWD, 256–512 KB flash, breakpoints, SWO (confirm PB3 is on the board header) |
-| Raspberry Pi Pico (RP2040) or SAM D21 | Cortex-M0+ | limited breakpoints, no SWO/ITM, different debug and flash path |
-| STM32F407 Discovery or nRF52840 DK | Cortex-M4F | SWO/ITM, more breakpoints, larger flash, second vendor/flash algorithm |
+| M0+ chip in the same package: STM32G071RB (LQFP64) or STM32G0B1VE (LQFP100); a Pico/SAM D21 only if using a board | Cortex-M0+ | limited breakpoints, no SWO/ITM, different debug and flash path |
+| STM32F4 chip/board: STM32F401RB/F411RE (LQFP64) or STM32F407VE/F411VE (LQFP100) | Cortex-M4F | SWO/ITM, more breakpoints, larger flash, second flash algorithm |
 | SW-DP v2 target (only if multi-drop is in acceptance) | varies | F103 is SW-DP v1 and cannot test multi-drop; verify the CoreSight version before buying |
 | ChipWhisperer Husky (SWD/JTAG via OpenOCD MPSSE) | — | known-good reference probe, programmer and SWD/SWO capture; replaces an ST-Link |
 | Husky logic analyzer / TraceWhisperer, or a separate ≥24 MHz analyzer | — | SWCLK/SWDIO timing and SWO waveform checks |
 
-Minimum purchase for the first complete SWD path: **F103 high-density + Pico
-+ an M4F/SWO board**. The Husky replaces the ST-Link and the separate logic
-analyzer. Add a SW-DP v2 target only if multi-drop must be closed now;
-otherwise record it as pending hardware.
+Minimum purchase for the first complete SWD path: **F103 high-density + an M0+
+chip in the same package + an M4F/SWO chip or board**. The Husky replaces the
+ST-Link and the separate logic analyzer. Add a SW-DP v2 target only if
+multi-drop must be closed now; otherwise record it as pending hardware.
+
+Package fit is not pin compatibility. If the socket is a ZIF/programming
+socket, the package is enough. If it is a target board wired for the F103
+pinout, a G0/F4 part will not work without a matching target board.
 
 ### Using the ChipWhisperer Husky as the reference
 
