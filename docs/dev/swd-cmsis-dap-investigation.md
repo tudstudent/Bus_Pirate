@@ -201,8 +201,10 @@ Connect through OpenOCD or pyOCD; load, step, break, watch and reset.
 - STM32F103RFT6/RBT6 — Cortex-M3, baseline SWD and SWO.
 - STM32G071RB — Cortex-M0+, no SWO/ITM.
 - STM32F401RB/F411RE — Cortex-M4F, SWO.
-- RP2040 — multi-drop reference: core 0, core 1 and rescue DPs on one SWD
-  v2 bus.
+- STM32H503RB + STM32H523RET6 — LQFP64 multi-drop pair for phase 5; different
+  target IDs, verified TARGETSEL values.
+- RP2040 — fallback multi-drop reference: core 0, core 1 and rescue DPs on one
+  SWD v2 bus.
 
 ### Hosts
 
@@ -278,12 +280,18 @@ Open decisions to close before implementation:
 ## 13. Milestones to the complete build
 
 1. USB personality, DAP core, `DAP_Info`/`Connect`/`Transfer`, SWD IDCODE,
-   **SWD v2 dormant/TARGETSEL multi-drop on an RP2040**.
+   and the **SWD v2 sequence/TARGETSEL path** in the command surface.  The
+   multi-drop path is designed in here; it is not bolted on later.
 2. DP/AP memory access and OpenOCD/pyOCD flash programming.
 3. Halt/resume, breakpoints, watchpoints, GDB.
 4. SWO UART and Manchester.
-5. Windows/Linux validation and multi-drop regression on the second target.
+5. Multi-drop validation on two different STM32H5 LQFP64 parts (or the RP2040
+   reference) and Windows/Linux validation.
 6. Docs, build variants, size/regression, final acceptance.
+
+Phase 5 is a validation milestone, not the first implementation and not a
+future firmware or hardware version.  Multi-drop is part of this complete
+build; the command path and DP-selection support exist from phase 1.
 
 Each milestone is a step toward the complete §2 definition; none is a
 permanent scope cut.
@@ -305,8 +313,8 @@ Recommended target set:
 | STM32F103RFT6 (768 KB) or RBT6 (128 KB) — LQFP64, QFP64-0.5 socket | Cortex-M3 | primary bring-up: SWD, high-density/medium-density flash, breakpoints, SWO (confirm PB3 is on the board header) |
 | STM32G071RB (LQFP64) — fits the QFP64-0.5 socket; STM32G0B1VE only for an LQFP100 socket | Cortex-M0+ | limited breakpoints, no SWO/ITM, different debug and flash path |
 | STM32F401RB or STM32F411RE (LQFP64) — fits the QFP64-0.5 socket; F407VE/F411VE only for LQFP100 | Cortex-M4F | SWO/ITM, more breakpoints, larger flash, second flash algorithm |
-| RP2040 board (Pico/Pico 2/RP2040) | Cortex-M0+ | **day-1 multi-drop**: core 0, core 1 and rescue DPs on one SWD v2 bus; OpenOCD/pyOCD already exercise it; does not fit the QFP64 socket |
-| STM32H503RB + STM32H523/H533 (different LQFP64 M33 parts) | Cortex-M33 | socket-compatible multi-drop alternative; identical H5 parts have instance ID 0 and cannot be multi-drop; verify the TARGETSEL values and OpenOCD support |
+| **STM32H503RB + STM32H523RET6** — both LQFP64, 0.5 mm | Cortex-M33 | **bare-chip multi-drop pair for the QFP64-0.5 socket**; different target IDs; identical H5 parts have instance ID 0 and cannot be selected; verify the TARGETSEL values and OpenOCD support |
+| RP2040 board (Pico/Pico 2/RP2040) | Cortex-M0+ | **multi-drop reference (validation phase 5)**: core 0, core 1 and rescue DPs on one SWD v2 bus; OpenOCD/pyOCD already exercise it; does not fit the QFP64 socket |
 | LPC55S69JBD64 (HTQFP64) | Cortex-M33 | not multi-drop: one SWJ-DP with CPU0/CPU1 APs; do not buy it for multi-drop |
 | ChipWhisperer Husky (SWD/JTAG via OpenOCD MPSSE) | — | known-good reference probe, programmer and SWD/SWO capture; replaces an ST-Link |
 | Husky logic analyzer / TraceWhisperer, or a separate ≥24 MHz analyzer | — | SWCLK/SWDIO timing and SWO waveform checks |
@@ -315,23 +323,26 @@ For the QFP64-0.5 socket, the single-drop set is **STM32F103RFT6/RBT6 +
 STM32G071RB + optional STM32F411RE/F401RB**; all are LQFP64. **None of them
 can do multi-drop**: the F103, G071 and F411 are SW-DP v1.
 
-Multi-drop day 1 therefore needs an additional target:
+Multi-drop for this build has two routes:
 
-- **Recommended: an RP2040 board.** One RP2040 has three DPs on one SWD bus
+- **Preferred bare-chip route: STM32H503RB + STM32H523RET6.** Both are
+  LQFP64, 0.5 mm, and fit the QFP64-0.5 socket. They are different H5
+  part numbers, so their target IDs differ; identical H5 parts have instance
+  ID 0 and cannot be selected by TARGETSEL. Verify the TARGETSEL values and
+  the OpenOCD target support before buying. If the IDs collide, use the
+  RP2040 reference instead.
+- **Reference board: RP2040.** One RP2040 has three DPs on one SWD bus
   (core 0, core 1 and rescue), and OpenOCD/pyOCD already exercise the
-  multi-drop path. It does not fit the QFP64 socket; this is the one board
-  purchase that overrides the socket preference.
-- **Socket-only alternative:** two different STM32H5 LQFP64 parts (for
-  example H503RB + H523/H533) with different TARGETSEL values. Identical H5
-  parts have instance ID 0 and cannot be multi-drop. This route is
-  socket-compatible but less proven; verify the OpenOCD target support first.
+  multi-drop path. It does not fit the QFP64 socket; it is the fallback
+  reference, not the socket product.
 - **LPC55S69 is not a multi-drop target**: it has one SWJ-DP with CPU0/CPU1
   APs, not multiple DPs.
 
-The Husky can drive the multi-drop reference through OpenOCD MPSSE; validate
+The Husky can drive the multi-drop target through OpenOCD MPSSE; validate
 that path before relying on it. The Bus Pirate CMSIS-DAP must implement
-`DAP_SWD_Sequence` and the dormant/TARGETSEL sequence from the first bring-up,
-not as a later phase.
+`DAP_SWD_Sequence` and the dormant/TARGETSEL sequence from the first
+bring-up. Phase 5 is when multi-drop is validated; it is not a future
+firmware or hardware version.
 
 Package fit is not pin compatibility. If the socket is a ZIF/programming
 socket, the package is enough. If it is a target board wired for the F103
