@@ -204,7 +204,7 @@ Connect through OpenOCD or pyOCD; load, step, break, watch and reset.
 - STM32H503RB + STM32H523RET6 — two LQFP64 packages for the phase-5
   multi-drop chain; target IDs 0x04740041 and 0x04780041 (ST AN6382).
 - RP2040 — fallback multi-drop reference: core 0, core 1 and rescue DPs on one
-  SWD v2 bus.
+  SWD v2 bus.  RP2350 has one DP and does not replace it.
 
 ### Hosts
 
@@ -314,7 +314,7 @@ Recommended target set:
 | STM32G071RB (LQFP64) — fits the QFP64-0.5 socket; STM32G0B1VE only for an LQFP100 socket | Cortex-M0+ | limited breakpoints, no SWO/ITM, different debug and flash path |
 | STM32F401RB or STM32F411RE (LQFP64) — fits the QFP64-0.5 socket; F407VE/F411VE only for LQFP100 | Cortex-M4F | SWO/ITM, more breakpoints, larger flash, second flash algorithm |
 | **STM32H503RB + STM32H523RET6** — both LQFP64, 0.5 mm | Cortex-M33 | **bare-chip multi-drop pair for the QFP64-0.5 socket** — two packages, one DP each; target IDs 0x04740041 (H503) vs 0x04780041 (H523/533); the instance ID is 0 on all H5 parts, so same-group parts (H523 + H533) collide |
-| RP2040 board (Pico/Pico 2/RP2040) | Cortex-M0+ | **multi-drop reference (validation phase 5)**: core 0, core 1 and rescue DPs on one SWD v2 bus; OpenOCD/pyOCD already exercise it; does not fit the QFP64 socket |
+| RP2040 board (Pico 1, Pico H, RP2040-Zero) | Cortex-M0+ | **multi-drop reference (validation phase 5)**: core 0, core 1 and rescue DPs on one SWD v2 bus; OpenOCD/pyOCD already exercise it; does not fit the QFP64 socket.  Pico 2/RP2350 is not equivalent: RP2350 has a single DP |
 | LPC55S69JBD64 (HTQFP64) | Cortex-M33 | not multi-drop: one SWJ-DP with CPU0/CPU1 APs; do not buy it for multi-drop |
 | ChipWhisperer Husky (SWD/JTAG via OpenOCD MPSSE) | — | known-good reference probe, programmer and SWD/SWO capture; replaces an ST-Link |
 | Husky logic analyzer / TraceWhisperer, or a separate ≥24 MHz analyzer | — | SWCLK/SWDIO timing and SWO waveform checks |
@@ -334,9 +334,11 @@ Multi-drop for this build has two routes:
   (for example H523 + H533) collide and cannot be multi-drop. Verify the
   OpenOCD H5 target support before buying.
 - **Reference board: RP2040.** One RP2040 has three DPs on one SWD bus
-  (core 0, core 1 and rescue), and OpenOCD/pyOCD already exercise the
-  multi-drop path. It does not fit the QFP64 socket; it is the fallback
-  reference, not the socket product.
+  (core 0 0x01002927, core 1 0x21002928, rescue 0xF1002929), and OpenOCD/pyOCD
+  already exercise the multi-drop path. It does not fit the QFP64 socket; it
+  is the fallback reference, not the socket product. One RP2350 (Pico 2) has
+  a single DP; its multi-drop support is for several RP2350 chips on one bus,
+  so a single Pico 2 cannot validate multi-drop.
 - **LPC55S69 is not a multi-drop target**: it has one SWJ-DP with CPU0/CPU1
   APs, not multiple DPs.
 
