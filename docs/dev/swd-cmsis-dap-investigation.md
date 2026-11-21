@@ -340,6 +340,11 @@ Multi-drop for this build has two routes:
 - **LPC55S69 is not a multi-drop target**: it has one SWJ-DP with CPU0/CPU1
   APs, not multiple DPs.
 
+Socket note: every multi-drop QFN part is 0.4 mm pitch — RP2040 is QFN-56,
+RP2350A/RP2354A are QFN-60, RP2350B/RP2354B are QFN-80 and the nRF5340 is
+QFN-48. A QFN64-0.5 or QFN100-0.5 socket takes none of them, and no
+multi-drop MCU is offered in a 64- or 100-pin 0.5 mm QFN.
+
 The Husky can drive the multi-drop target through OpenOCD MPSSE; validate
 that path before relying on it. The Bus Pirate CMSIS-DAP must implement
 `DAP_SWD_Sequence` and the dormant/TARGETSEL sequence from the first
