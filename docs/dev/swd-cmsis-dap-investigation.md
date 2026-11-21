@@ -285,3 +285,67 @@ Open decisions to close before implementation:
 
 Each milestone is a step toward the complete §2 definition; none is a
 permanent scope cut.
+
+## 14. Validation hardware
+
+### Is one STM32F103 high-density enough?
+
+For the first end-to-end path, yes: USB enumeration, DAP, SWD IDCODE,
+DP/AP, memory, flash, breakpoints and SWO on a Cortex-M3. For the complete
+acceptance, no: it does not cover Cortex-M0+, a second flash algorithm or
+vendor, multi-drop (the F103 is SW-DP v1) or a target with a different debug
+implementation.
+
+Recommended target set:
+
+| Target | Core | Why it is needed |
+|---|---|---|
+| STM32F103 high-density (RCT6/VET6/ZET6) | Cortex-M3 | primary bring-up: SWD, 256–512 KB flash, breakpoints, SWO (confirm PB3 is on the board header) |
+| Raspberry Pi Pico (RP2040) or SAM D21 | Cortex-M0+ | limited breakpoints, no SWO/ITM, different debug and flash path |
+| STM32F407 Discovery or nRF52840 DK | Cortex-M4F | SWO/ITM, more breakpoints, larger flash, second vendor/flash algorithm; the Discovery includes an ST-Link for comparison |
+| SW-DP v2 target (only if multi-drop is in acceptance) | varies | F103 is SW-DP v1 and cannot test multi-drop; verify the CoreSight version before buying |
+| ST-Link V2/V3 or the Discovery's onboard ST-Link | — | known-good reference probe for comparison and target recovery |
+| Logic analyzer, ≥24 MHz (100 MHz preferred) | — | SWCLK/SWDIO timing and SWO waveform checks |
+
+Minimum purchase for the first complete SWD path: **F103 high-density + Pico
++ ST-Link + logic analyzer**. Add the M4F/SWO target for the full matrix. Add
+a SW-DP v2 target only if multi-drop must be closed now; otherwise record it
+as pending hardware.
+
+Notes:
+
+- All targets are 3.3 V. Use the target's own supply for the high-density
+  board; connect grounds. Do not power a 5 V target from the 3.3 V rail.
+- The F103 family has SWO, but the board must expose PB3 (or the SWO pin) on
+  the debug header. If it does not, wire it or use the F407/nRF52 for SWO.
+- Manchester SWO is uncommon; UART SWO is the normal target mode. The complete
+  build supports both, but Manchester validation may need a signal generator
+  or an FPGA target.
+- The Pico's debug connector has SWCLK, SWDIO and GND; use the RUN pin for
+  reset if nRESET is needed.
+
+## 15. Reusable starters
+
+| Source | What to reuse | Role |
+|---|---|---|
+| Free-DAP (`ataradov/free-dap`) | `dap.c`, `dap.h`, `SW_DP.c`, `dap_config.h` template; SAM D11/D21 and RP2040 platform examples | **primary DAP core**; portable C, SWD and optional JTAG |
+| CMSIS-DAP reference (`ARM-software/CMSIS-DAP`) | full command set, SWO, atomic commands, validation projects | full reference; use for missing handlers, do not combine with Free-DAP |
+| DAPLink (`ARMmbed/DAPLink`) | `swd_host.c`, SWO/USB/command reference | full ARM probe reference; heavy |
+| dap42 (`devanlai/dap42`) | compact CMSIS-DAP v2 command loop and USB bulk/HID handling for STM32F042 | small-probe reference |
+| Black Magic Debug | SWD, SWO, breakpoint/watchpoint and GDB-server reference | full debugger reference; not a PIC24 port |
+| In-tree `Firmware/programmer_avrisp/` | vendor-class USB personality, re-enumeration, endpoint buffering, watchdogs | **primary v4 USB starter** |
+| In-tree `Firmware/core_usb/` | v4 USB device stack and descriptors | use; do not replace with a new stack |
+| In-tree `Firmware/protocol_uart/` | UART receive path | reuse for SWO UART capture |
+| In-tree `Firmware/Makefile`, `configuration.h`, `docs/dev/avrisp-design-notes.md` | build flag, source list, personality integration | follow the AVRISP-MKII pattern |
+| OpenOCD / pyOCD | standard host validation | no custom host tool |
+
+Rules:
+
+- Choose **one DAP core**: Free-DAP or the CMSIS-DAP reference/DAPLink. Do not
+  vendor two cores into the same personality.
+- Use the other projects as references for missing pieces: SWO and atomic
+  commands from CMSIS-DAP/DAPLink, compact USB framing from dap42, debug
+  behavior from Black Magic.
+- No PIC24 CMSIS-DAP port was found. The portable Free-DAP core plus the
+  in-tree AVRISP-MKII USB pattern is the shortest complete path.
+- The v3 is not a USB device; it is not part of this native probe build.
