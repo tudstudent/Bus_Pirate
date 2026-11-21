@@ -302,15 +302,35 @@ Recommended target set:
 |---|---|---|
 | STM32F103 high-density (RCT6/VET6/ZET6) | Cortex-M3 | primary bring-up: SWD, 256–512 KB flash, breakpoints, SWO (confirm PB3 is on the board header) |
 | Raspberry Pi Pico (RP2040) or SAM D21 | Cortex-M0+ | limited breakpoints, no SWO/ITM, different debug and flash path |
-| STM32F407 Discovery or nRF52840 DK | Cortex-M4F | SWO/ITM, more breakpoints, larger flash, second vendor/flash algorithm; the Discovery includes an ST-Link for comparison |
+| STM32F407 Discovery or nRF52840 DK | Cortex-M4F | SWO/ITM, more breakpoints, larger flash, second vendor/flash algorithm |
 | SW-DP v2 target (only if multi-drop is in acceptance) | varies | F103 is SW-DP v1 and cannot test multi-drop; verify the CoreSight version before buying |
-| ST-Link V2/V3 or the Discovery's onboard ST-Link | — | known-good reference probe for comparison and target recovery |
-| Logic analyzer, ≥24 MHz (100 MHz preferred) | — | SWCLK/SWDIO timing and SWO waveform checks |
+| ChipWhisperer Husky (SWD/JTAG via OpenOCD MPSSE) | — | known-good reference probe, programmer and SWD/SWO capture; replaces an ST-Link |
+| Husky logic analyzer / TraceWhisperer, or a separate ≥24 MHz analyzer | — | SWCLK/SWDIO timing and SWO waveform checks |
 
 Minimum purchase for the first complete SWD path: **F103 high-density + Pico
-+ ST-Link + logic analyzer**. Add the M4F/SWO target for the full matrix. Add
-a SW-DP v2 target only if multi-drop must be closed now; otherwise record it
-as pending hardware.
++ an M4F/SWO board**. The Husky replaces the ST-Link and the separate logic
+analyzer. Add a SW-DP v2 target only if multi-drop must be closed now;
+otherwise record it as pending hardware.
+
+### Using the ChipWhisperer Husky as the reference
+
+- The Husky supports SWD and JTAG through an emulated FTDI MPSSE interface,
+  driven by OpenOCD. It is a **reference probe**, not a CMSIS-DAP probe under
+  test.
+- Use the side 20-pin JTAG header or the USERIO header in
+  `target_debug_swd` mode: `D5` = SWCLK, `D6` = SWDIO, `D3` = TDO, `D7` =
+  TDI, plus ground. Adapters to a 10-pin or 0.05-inch Cortex header work.
+- OpenOCD uses ChipWhisperer's `cw_openocd.cfg`, then
+  `transport select swd` and the target config. For the Bus Pirate probe,
+  use the standard `interface/cmsis-dap.cfg` with the same target config; the
+  comparison is then target-for-target.
+- The Husky can program and recover the target over SWD, so no ST-Link is
+  needed. It can also capture SWD traffic and Arm SWO/parallel trace through
+  its logic analyzer/TraceWhisperer for timing and trace comparison.
+- On Windows the Husky is single-process: disconnect the ChipWhisperer Python
+  session before OpenOCD takes the USB device.
+- For a high-density F103 target, use the target's own supply; the Husky's
+  3.3 V target power is convenient for small boards.
 
 Notes:
 
@@ -338,6 +358,7 @@ Notes:
 | In-tree `Firmware/protocol_uart/` | UART receive path | reuse for SWO UART capture |
 | In-tree `Firmware/Makefile`, `configuration.h`, `docs/dev/avrisp-design-notes.md` | build flag, source list, personality integration | follow the AVRISP-MKII pattern |
 | OpenOCD / pyOCD | standard host validation | no custom host tool |
+| ChipWhisperer Husky + OpenOCD | reference SWD/JTAG probe, target programming, SWD/SWO capture | known-good comparison; not the probe under test |
 
 Rules:
 
