@@ -300,17 +300,20 @@ Recommended target set:
 
 | Target | Core | Why it is needed |
 |---|---|---|
-| STM32F103 high-density (RCT6/VET6/ZET6) | Cortex-M3 | primary bring-up: SWD, 256–512 KB flash, breakpoints, SWO (confirm PB3 is on the board header) |
-| M0+ chip in the same package: STM32G071RB (LQFP64) or STM32G0B1VE (LQFP100); a Pico/SAM D21 only if using a board | Cortex-M0+ | limited breakpoints, no SWO/ITM, different debug and flash path |
-| STM32F4 chip/board: STM32F401RB/F411RE (LQFP64) or STM32F407VE/F411VE (LQFP100) | Cortex-M4F | SWO/ITM, more breakpoints, larger flash, second flash algorithm |
+| STM32F103RFT6 (768 KB) or RBT6 (128 KB) — LQFP64, QFP64-0.5 socket | Cortex-M3 | primary bring-up: SWD, high-density/medium-density flash, breakpoints, SWO (confirm PB3 is on the board header) |
+| STM32G071RB (LQFP64) — fits the QFP64-0.5 socket; STM32G0B1VE only for an LQFP100 socket | Cortex-M0+ | limited breakpoints, no SWO/ITM, different debug and flash path |
+| STM32F401RB or STM32F411RE (LQFP64) — fits the QFP64-0.5 socket; F407VE/F411VE only for LQFP100 | Cortex-M4F | SWO/ITM, more breakpoints, larger flash, second flash algorithm |
 | SW-DP v2 target (only if multi-drop is in acceptance) | varies | F103 is SW-DP v1 and cannot test multi-drop; verify the CoreSight version before buying |
 | ChipWhisperer Husky (SWD/JTAG via OpenOCD MPSSE) | — | known-good reference probe, programmer and SWD/SWO capture; replaces an ST-Link |
 | Husky logic analyzer / TraceWhisperer, or a separate ≥24 MHz analyzer | — | SWCLK/SWDIO timing and SWO waveform checks |
 
-Minimum purchase for the first complete SWD path: **F103 high-density + an M0+
-chip in the same package + an M4F/SWO chip or board**. The Husky replaces the
-ST-Link and the separate logic analyzer. Add a SW-DP v2 target only if
-multi-drop must be closed now; otherwise record it as pending hardware.
+For the QFP64-0.5 socket, the set is **STM32F103RFT6/RBT6 + STM32G071RB +
+optional STM32F411RE/F401RB**; all are LQFP64. The Husky replaces the ST-Link
+and the separate logic analyzer. The QFN100-0.5 and QFN64 adapters are for QFN
+parts and do not take these LQFP64 STM32s.
+
+Add a SW-DP v2 target only if multi-drop must be closed now; otherwise record
+it as pending hardware.
 
 Package fit is not pin compatibility. If the socket is a ZIF/programming
 socket, the package is enough. If it is a target board wired for the F103
