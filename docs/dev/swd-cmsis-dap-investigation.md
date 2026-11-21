@@ -1,0 +1,287 @@
+# CMSIS-DAP v2 native SWD probe — complete build investigation
+
+**Status:** starter design. This page is the complete build specification for
+the native CMSIS-DAP v2 personality on the Bus Pirate v4. It is not an MVP
+list; it defines the full SWD product and the acceptance matrix.
+
+Base: `flash/combined-final` (`dfaad58e`). Branch: `feat/cmsis-dap-swd`.
+Target: v4 only. The v3 has no USB device port and is outside this build.
+
+## 1. Goal
+
+Make the v4 enumerate as a standard CMSIS-DAP v2 debug probe over USB bulk,
+with SWD on the header, so OpenOCD, pyOCD and GDB can debug and program ARM
+Cortex-M targets with no custom host tool. This is the SWD sibling of the
+AVRISP-MKII personality: one native USB personality, one standard host
+protocol, and the host owns the target-specific algorithms.
+
+## 2. Completeness definition
+
+**Complete SWD build** means all of the following, with no scope cut:
+
+- CMSIS-DAP v2 command surface used by SWD debug and SWO trace.
+- SWD physical layer and every SWD sequence the standard exposes.
+- USB CMSIS-DAP v2 bulk transport.
+- OpenOCD/pyOCD/GDB validation on real targets, on Windows and Linux.
+- SWO UART and Manchester trace.
+- Multi-drop and dormant-to-SWD.
+- User and maintainer documentation.
+- No regression to the default v4 image or the AVRISP-MKII build.
+
+JTAG, CMSIS-DAP UART commands and vendor commands are **separate non-SWD
+features**, not silent omissions. They are listed in §4 and are not part of
+the SWD acceptance matrix. If a combined image with JTAG/UART is wanted later,
+it is an extension of the same personality, not a different architecture.
+
+## 3. Architecture
+
+```
+Host: OpenOCD / pyOCD / GDB
+  |  CMSIS-DAP v2 over USB bulk
+v4 firmware:
+  USB bulk interface -> CMSIS-DAP command layer -> SWD physical layer
+  |                                              |
+  |                                              +-- SWO capture
+  +-- descriptors / re-enumeration
+Target: ARM Cortex-M SWD (SWCLK, SWDIO, nRESET, SWO optional)
+```
+
+Components:
+
+- **Protocol contract:** CMSIS-DAP v2. It is not implemented as a second
+  component; it is the interface both sides speak.
+- **DAP core:** Free-DAP. One implementation of the contract, not combined
+  with the CMSIS-DAP reference firmware or DAPLink.
+- **Bus Pirate port:** the v4 USB bulk personality, SWD pins, timing and
+  integration.
+- **Host:** OpenOCD or pyOCD with the standard CMSIS-DAP driver, then GDB.
+
+## 4. CMSIS-DAP v2 command surface
+
+| Command | ID | SWD complete | Notes |
+|---|---:|---|---|
+| `DAP_Info` | `0x00` | yes | vendor/product/serial/version/capabilities/packet size |
+| `DAP_HostStatus` | `0x01` | yes | host LED/state; no target effect |
+| `DAP_Connect` | `0x02` | yes | select SWD |
+| `DAP_Disconnect` | `0x03` | yes | release pins |
+| `DAP_TransferConfigure` | `0x04` | yes | idle cycles, retry, match retry |
+| `DAP_Transfer` | `0x05` | yes | DP/AP single and posted reads/writes |
+| `DAP_TransferBlock` | `0x06` | yes | block transfers |
+| `DAP_TransferAbort` | `0x07` | yes | abort a queued transfer |
+| `DAP_WriteABORT` | `0x08` | yes | DP ABORT register |
+| `DAP_Delay` | `0x09` | yes | host-requested delay |
+| `DAP_ResetTarget` | `0x0A` | yes | nRESET and reset sequence |
+| `DAP_SWJ_Pins` | `0x10` | yes | SWCLK/SWDIO/nRESET levels and read-back |
+| `DAP_SWJ_Clock` | `0x11` | yes | SWD clock selection |
+| `DAP_SWJ_Sequence` | `0x12` | yes | arbitrary SWJ bit sequence |
+| `DAP_SWD_Configure` | `0x13` | yes | turnaround and data phase |
+| `DAP_SWD_Sequence` | `0x1D` | yes | line reset, dormant, multi-drop, input/output |
+| `DAP_SWO_Transport` | `0x17` | yes | UART or Manchester |
+| `DAP_SWO_Mode` | `0x18` | yes | trace mode |
+| `DAP_SWO_Baudrate` | `0x19` | yes | trace baud rate |
+| `DAP_SWO_Control` | `0x1A` | yes | start/stop |
+| `DAP_SWO_Status` | `0x1B` | yes | running/overflow counts |
+| `DAP_SWO_ExtendedStatus` | `0x1E` | yes | extended status |
+| `DAP_SWO_Data` | `0x1C` | yes | buffered trace data |
+| `DAP_QueueCommands` | `0x7E` | yes | atomic command queue (v2.1) |
+| `DAP_ExecuteCommands` | `0x7F` | yes | execute queued commands (v2.1) |
+| `DAP_JTAG_Sequence` | `0x14` | no | JTAG transport |
+| `DAP_JTAG_Configure` | `0x15` | no | JTAG transport |
+| `DAP_JTAG_IDCODE` | `0x16` | no | JTAG transport |
+| UART commands | v2.1 | no | separate UART bridge feature |
+| Vendor commands | `0x80`–`0x9F` | no | optional extension hooks |
+
+Free-DAP implements the core DAP commands, SWJ, SWD Configure/Sequence and
+optional JTAG. The complete build adds the **SWO** and **atomic/queued**
+commands. JTAG, UART and vendor commands remain separate non-SWD features.
+
+## 5. USB transport
+
+- **Class:** vendor-specific, CMSIS-DAP v2 bulk. No HID interface.
+- **Endpoints:** one bulk OUT and one bulk IN; 64-byte full-speed packets;
+  DAP packet size from `DAP_Info`.
+- **Framing:** a complete request is buffered through its short packet or ZLP;
+  replies that are an exact packet multiple end with a ZLP.
+- **Descriptors:** CMSIS-DAP product string, serial number, capabilities; a
+  dedicated PID under the Bus Pirate VID. Candidate `0x04D8:0xFB01`; confirm
+  the final value before release.
+- **Re-enumeration:** reuse the AVRISP-MKII vendor-class detach/attach path.
+  The default CDC image and the CMSIS-DAP personality are separate builds.
+- **Host drivers:** WinUSB/libusb on Windows, usbfs/libusb on Linux. OpenOCD
+  and pyOCD already support CMSIS-DAP v2 bulk.
+- **Recovery:** malformed or oversized requests return a defined error; a
+  host-held reset is bounded; pins are released on disconnect.
+
+## 6. SWD physical layer
+
+- **Pins:** SWCLK = `CLK`, SWDIO = `MOSI`, nRESET = `AUX` or `CS` (optional),
+  GND, 3.3 V target reference. SWO = `MISO` or `AUX` (input).
+- **Direction:** SWDIO is push-pull, bidirectional; the PIC24 pin switches
+  between output and input with a turnaround. It is not open-drain.
+- **Clock:** start at 500 kHz; target 1 MHz; `DAP_SWJ_Clock` maps the requested
+  rate to the delay. Validate the pulse widths with a logic analyser before
+  claiming a rate.
+- **Sequences:** line reset (at least 50 clocks with SWDIO high), JTAG-to-SWD
+  (`0xE79E`), SWD-to-JTAG, dormant, multi-drop target selection, idle cycles.
+- **Transfers:** DP/AP request, parity, ACK (OK/WAIT/FAULT), turnaround,
+  posted reads, block transfers, ABORT.
+- **Reset:** `DAP_ResetTarget` drives nRESET and returns the reset result;
+  `DAP_SWJ_Pins` can read the pin back.
+- **Electrical:** 3.3 V only for SWD; the v4 header is 5 V safe but the target
+  is not. Ground is mandatory. A series resistor on SWDIO is optional and
+  target-dependent.
+
+## 7. DAP core and extensions
+
+- Import Free-DAP `dap.c`, `dap.h` and the SWD physical layer into
+  `Firmware/programmer_cmsis_dap/`.
+- Implement `dap_config.h` for the v4: pin read/write/direction, clock delay,
+  LED, nRESET, packet size and capabilities.
+- Add the SWO layer: `DAP_SWO_Transport`, `Mode`, `Baudrate`, `Control`,
+  `Status`, `ExtendedStatus`, `Data`; UART and Manchester capture; ring
+  buffer; overflow counters.
+- Add the atomic/queued command layer: `DAP_QueueCommands` and
+  `DAP_ExecuteCommands`, including abort and error propagation.
+- Keep JTAG, UART and vendor commands behind separate compile options; they
+  are not part of the SWD acceptance.
+- The DAP core carries no target database and no flash algorithm; OpenOCD and
+  pyOCD supply those.
+
+## 8. Firmware integration
+
+- New directory: `Firmware/programmer_cmsis_dap/`.
+  - `cmsis_dap.c/h` — personality entry, request loop, command dispatch.
+  - `dap_config.h` — v4 pin/timing configuration for Free-DAP.
+  - `dap/` — imported Free-DAP core, with upstream attribution.
+  - `swd_phy.c/h` — SWCLK/SWDIO direction and timing.
+  - `swo.c/h` — UART/Manchester capture, buffer and status.
+  - `usb_cmsis_dap.c/h` — bulk endpoints, descriptors, re-enumeration.
+- `Firmware/configuration.h`:
+  - `BP_ENABLE_CMSIS_DAP_SUPPORT`, default off.
+  - `BP_CMSIS_DAP_SWO`, on for the complete build.
+  - `BP_CMSIS_DAP_JTAG`, off; `BP_CMSIS_DAP_UART`, off; vendor hooks off.
+  - Reject `BUSPIRATEV3` with a compile error.
+- `Firmware/Makefile`: add the source list under the flag; define a distinct
+  artifact name (`bpv4-cmsis-dap.hex`) so the default image is not clobbered.
+- `Firmware/core_system/main.c` and the USB descriptors: select the
+  personality at build time; reuse the AVRISP-MKII re-enumeration pattern.
+- **Build variants:** default v4 image unchanged; CMSIS-DAP v4 image; AVRISP
+  MKII image. A combined image with runtime personality selection is an
+  optional extension, not required for the complete SWD build.
+- **Resource budget:** measure flash and RAM. If the complete SWD image does
+  not fit, reduce only non-SWD features (JTAG/UART/vendor) or optimize; do not
+  cut SWD/SWO acceptance.
+
+## 9. Host validation
+
+### OpenOCD
+
+```
+source [find interface/cmsis-dap.cfg]
+transport select swd
+adapter speed 1000
+source [find target/stm32f1x.cfg]
+```
+
+Validate `init`, `halt`, `reset`, `mdw`/`mww`, `flash write_image`,
+breakpoints and watchpoints. SWO uses the OpenOCD TPIU/ITM configuration for
+the target.
+
+### pyOCD
+
+Validate `pyocd list`, `pyocd commander`, `pyocd flash`, `pyocd gdbserver`,
+breakpoints and SWO.
+
+### GDB
+
+Connect through OpenOCD or pyOCD; load, step, break, watch and reset.
+
+### Targets
+
+- STM32F103 (Blue Pill) — baseline SWD.
+- nRF52840 — Cortex-M4, SWO.
+- SAM D21 — Cortex-M0+, no SWO on some parts.
+- A second target on a multi-drop chain for the multi-drop test.
+
+### Hosts
+
+- Windows 10/11 with WinUSB/libusb.
+- Linux with udev/libusb.
+- OpenOCD and pyOCD versions recorded in the validation notes.
+
+## 10. Test plan
+
+### Native
+
+- DAP framing: every command in §4, packet boundaries, ZLP, short reads.
+- SWD bit-level: line reset, JTAG-to-SWD, parity, ACK, turnaround, posted
+  reads, block transfers, abort.
+- SWO: UART and Manchester decode, ring buffer, overflow, start/stop.
+- USB: descriptors, endpoint state, disconnect/re-enumerate, malformed
+  requests, oversized requests.
+- Build: v3 rejected, v4 default unchanged, CMSIS-DAP image size.
+
+### Bench
+
+- IDCODE, DP/AP read/write, memory, flash erase/program/verify.
+- Halt/resume, breakpoints, watchpoints, reset.
+- SWO trace in UART and Manchester modes.
+- Multi-drop and dormant-to-SWD.
+- Windows and Linux with OpenOCD and pyOCD.
+- Regression: default v4 image, AVRISP-MKII build, host `bp` tests, docs links.
+
+### Acceptance
+
+The build is complete only when:
+
+1. Every SWD-complete command in §4 is implemented and covered by a native or
+   bench test.
+2. OpenOCD and pyOCD connect, halt, read/write memory, flash and debug a real
+   target.
+3. SWO works in UART and Manchester modes on a supported target.
+4. Multi-drop and dormant-to-SWD work.
+5. Windows and Linux hosts pass the same target matrix.
+6. The default v4 image and the AVRISP-MKII build are unchanged.
+7. The user and maintainer docs are updated and link-checked.
+
+## 11. Documentation deliverables
+
+- `docs/programmers/swd/`: README, wiring, host setup, sessions, SWO, edge
+  cases, limits.
+- `docs/SPEC.md`: add the SWD/CMSIS-DAP personality row.
+- `docs/dev/code-map.md`: file and symbol map.
+- `docs/dev/verification.md`: basis for each SWD claim.
+- `docs/dev/building.md`: the CMSIS-DAP build variant and artifact name.
+- This investigation and the starter page.
+
+## 12. Risks and decisions
+
+| Risk | Mitigation |
+|---|---|
+| PIC24 SWD timing at 1 MHz | Start at 500 kHz; measure with a logic analyser; use Timer1/cycle-counted delays |
+| USB bulk throughput | 64-byte packets; buffer complete requests; measure with OpenOCD/pyOCD |
+| SWO Manchester decode | Use timer/CN capture; validate at 1–4 Mbit/s; keep a UART path |
+| Flash/RAM budget | Measure early; drop only non-SWD JTAG/UART/vendor features |
+| PID/driver | Use a dedicated PID; validate WinUSB/libusb on Windows and Linux |
+| AVRISP-MKII coexistence | Separate builds first; combined image is optional |
+| v3 | No USB device; out of scope for the native probe |
+
+Open decisions to close before implementation:
+
+- Final USB PID and product string.
+- SWO pin choice (`MISO` or `AUX`) and UART/timer routing.
+- Whether the combined AVRISP-MKII + CMSIS-DAP image is required; the complete
+  SWD build does not depend on it.
+- Final SWD clock ceiling after timing validation.
+
+## 13. Milestones to the complete build
+
+1. USB personality, DAP core, `DAP_Info`/`Connect`/`Transfer`, SWD IDCODE.
+2. DP/AP memory access and OpenOCD/pyOCD flash programming.
+3. Halt/resume, breakpoints, watchpoints, GDB.
+4. SWO UART and Manchester.
+5. Multi-drop, dormant, Windows/Linux validation.
+6. Docs, build variants, size/regression, final acceptance.
+
+Each milestone is a step toward the complete §2 definition; none is a
+permanent scope cut.

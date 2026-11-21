@@ -37,6 +37,8 @@ authorization and is under owner audit; see
 | [shared-machinery.md](shared-machinery.md) | descriptor accessors, parser and decimal helpers |
 | [code-map.md](code-map.md) | maintainer code map (files + symbols) |
 | [avrisp-design-notes.md](avrisp-design-notes.md) | AVRISP-MKII design notes, AVR053, custom-build omission |
+| [swd-cmsis-dap-starter.md](swd-cmsis-dap-starter.md) | starter branch, base and first steps for the native CMSIS-DAP v2/SWD personality |
+| [swd-cmsis-dap-investigation.md](swd-cmsis-dap-investigation.md) | complete CMSIS-DAP v2/SWD build spec, command matrix and acceptance |
 | [verification.md](verification.md) | documentation basis and `unverified` areas |
 
 ## Version and name map
