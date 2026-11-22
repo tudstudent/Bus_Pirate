@@ -100,8 +100,8 @@
  */
 #define DAP_CONFIG_VENDOR_STR "Bus Pirate"
 #define DAP_CONFIG_PRODUCT_STR "Bus Pirate CMSIS-DAP"
-#define DAP_CONFIG_CMSIS_DAP_VER_STR "2.0.0"
-#define DAP_CONFIG_FW_VER_STR "2.0.0"
+#define DAP_CONFIG_CMSIS_DAP_VER_STR "2.1.0"
+#define DAP_CONFIG_FW_VER_STR "9.0"
 
 /* JTAG is deliberately not part of the SWD personality. */
 
@@ -112,11 +112,10 @@
 #define DAP_CONFIG_FAST_CLOCK BP_CMSIS_DAP_TIMING_FAST_CLOCK_HZ
 
 /*
- * DAP_Delay and SWJ_Pins waits use this instead of Free-DAP's
- * DAP_CONFIG_DELAY_CONSTANT conversion, which is calibrated for the larger
- * unscaled clock constant.
+ * DAP_Delay and the SWJ_Pins wait use microseconds.  The wrapper handles both
+ * so they are independent of the SWD clock constant.
  */
-#define DAP_CONFIG_DELAY_MS(milliseconds) bp_delay_ms((uint16_t)(milliseconds))
+#define DAP_CONFIG_DELAY_US(microseconds) bp_delay_us((uint16_t)(microseconds))
 
 /*- Pin helpers -------------------------------------------------------------*/
 

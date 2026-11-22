@@ -56,6 +56,7 @@ static unsigned line_reset_count;
 static unsigned parity_error_count;
 static unsigned reset_target_count;
 static uint32_t delay_ms_total;
+static uint32_t delay_us_total;
 static int nreset_level;
 
 static int parity32(uint32_t value) {
@@ -353,6 +354,7 @@ void sim_reset(void) {
   parity_error_count = 0;
   reset_target_count = 0;
   delay_ms_total = 0;
+  delay_us_total = 0;
   nreset_level = 1;
 }
 
@@ -434,6 +436,10 @@ void sim_delay_ms(uint32_t milliseconds) {
   delay_ms_total += milliseconds;
 }
 
+void sim_delay_us(uint32_t microseconds) {
+  delay_us_total += microseconds;
+}
+
 uint32_t sim_selected_target(void) {
   return selected_target;
 }
@@ -460,6 +466,10 @@ uint32_t sim_reset_targets(void) {
 
 uint32_t sim_delay_ms_total(void) {
   return delay_ms_total;
+}
+
+uint32_t sim_delay_us_total(void) {
+  return delay_us_total;
 }
 
 uint32_t sim_memory_read(uint32_t address) {

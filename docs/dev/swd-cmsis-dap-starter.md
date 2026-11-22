@@ -1,9 +1,10 @@
 # CMSIS-DAP v2 / SWD — starter branch
 
-**Status:** core implemented. This branch contains the design base, the
-complete build investigation, the v4 Free-DAP configuration, the two-function
-DAP wrapper, the v2.1 atomic-command layer and a host-native conformance
-harness. The USB bulk personality and build wiring are still separate work.
+**Status:** core and USB personality implemented. This branch contains the
+design base, the complete build investigation, the v4 Free-DAP configuration,
+the two-function DAP wrapper, the v2.1 atomic-command layer, the host-native
+conformance harness and the v4 USB bulk personality with its opt-in build.
+Hardware validation is pending.
 
 This is the SWD sibling of the AVRISP-MKII personality: the v4 enumerates as a
 standard CMSIS-DAP v2 probe over USB bulk, and OpenOCD/pyOCD/GDB use it
@@ -44,35 +45,33 @@ CMSIS-DAP v2 protocol  (the contract)
 - [swd-cmsis-dap-investigation.md](swd-cmsis-dap-investigation.md) — the
   complete build specification and acceptance matrix.
 - `Firmware/programmer_cmsis_dap/` — `dap_config.h`, `dap_core.c/h`,
-  `dap_queue.c/h` and the imported Free-DAP core. See its
+  `dap_queue.c/h`, `cmsis_dap.c/h`, `usb_cmsis_dap.c/h` and the imported
+  Free-DAP core. See its
   [README](../../Firmware/programmer_cmsis_dap/README.md) for the pin map,
-  clock scaling and queue semantics.
+  clock scaling, atomic-command and USB framing.
 - `Firmware/tests/test_cmsis_dap.py` — host-native core conformance tests with
   a simulated SWD target.
-- No build flag, descriptor or USB transport is wired yet. The default v4
-  image is unchanged, and no hardware validation has been performed.
+- `docs/programmers/cmsis_dap/README.md` — build, wiring and host setup.
+- The build flag is `CMSIS_DAP=1`; the default v4 image is unchanged, and no
+  hardware validation has been performed.
 
-## First implementation steps
+## Next steps
 
-1. Import the Free-DAP core into `Firmware/programmer_cmsis_dap/` and keep its
-   upstream attribution.
-2. Add `dap_config.h` for the v4 pins, direction control and timing.
-3. Add the USB bulk personality, descriptors and re-enumeration; reuse the
-   AVRISP-MKII vendor-class infrastructure.
-4. Add `BP_ENABLE_CMSIS_DAP_SUPPORT` and the Makefile source list; reject a
-   v3 build.
-5. Bring up `DAP_Info`, `DAP_Connect` and `DAP_Transfer`, then IDCODE.
-6. Validate with OpenOCD/pyOCD on a known target, then work through the
-   investigation's complete acceptance matrix.
+1. Measure SWCLK/SWDIO timing and the real clock ceiling on the v4.
+2. Validate USB enumeration, descriptors, EP2 bulk framing and ZLP boundaries.
+3. Run OpenOCD and pyOCD against the RP2040 multi-drop target and the STM32
+   single-drop targets.
+4. Add and validate the SWO trace layer.
+5. Work through the investigation's complete acceptance matrix.
 
 ## Build and test entry points
 
-- The default image remains `make -C Firmware BP_VERSION=V4` until the feature
-  flag is wired.
-- After the personality exists, the v4 CMSIS-DAP build is the opt-in variant;
-  the default image and the AVRISP-MKII build remain separate.
-- Native tests go under `Firmware/tests/`; the host validation commands are in
-  the investigation.
+- Default image: `make -C Firmware BP_VERSION=V4`.
+- CMSIS-DAP variant: `make -C Firmware BP_VERSION=V4 CMSIS_DAP=1`
+  (`bpv4-cmsis-dap.hex`); the default image and the AVRISP-MKII build remain
+  separate.
+- Native tests: `python Firmware/tests/test_cmsis_dap.py`; the host
+  validation commands are in the investigation.
 
 ## Completion
 

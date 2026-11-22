@@ -15,10 +15,10 @@
  * @brief Thin transport-independent wrapper around the imported Free-DAP core.
  *
  * The USB bulk personality owns framing and calls dap_core_process() once for
- * each CMSIS-DAP request.  Queued commands (DAP_QueueCommands, 0x7E) are held
- * in dap_queue.c and execute when the next non-queue request arrives, before
- * that request is processed.  DAP_ExecuteCommands (0x7F) executes its commands
- * atomically within the same call.
+ * each CMSIS-DAP request.  DAP_QueueCommands (0x7E) and DAP_ExecuteCommands
+ * (0x7F) each carry one complete atomic block and return its
+ * [0x7F, count, responses...] reply in the same call; no command state is
+ * carried between packets.
  */
 
 #ifndef BP_CMSIS_DAP_CORE_H
@@ -48,12 +48,9 @@ int dap_core_init(void);
  *         (DAP_TransferAbort, 0x07), or -1 on invalid arguments or a response
  *         that cannot be assembled.
  *
- * A DAP_QueueCommands packet is acknowledged with the CMSIS-DAP v2.1
- * [0x7F, 0] response.  When a later non-queue request is processed, the queued
- * responses are returned first as a [0x7F, count, responses...] block followed
- * by the response to that request.  DAP_ExecuteCommands returns its own
+ * DAP_QueueCommands and DAP_ExecuteCommands return a
  * [0x7F, count, responses...] block.  The caller must provide a response
- * buffer large enough for the queued block plus the final response.
+ * buffer large enough for the whole block.
  */
 int dap_core_process(const uint8_t *req, int req_len, uint8_t *resp,
                      int resp_max);

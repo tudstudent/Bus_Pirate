@@ -94,8 +94,8 @@ static void test_info(void) {
                strlen("Bus Pirate CMSIS-DAP")) == 0);
 
   size = run(version, (int)sizeof(version));
-  CHECK(size == 2 + (int)strlen("2.0.0") + 1);
-  CHECK(memcmp(response + 2, "2.0.0", strlen("2.0.0")) == 0);
+  CHECK(size == 2 + (int)strlen("2.1.0") + 1);
+  CHECK(memcmp(response + 2, "2.1.0", strlen("2.1.0")) == 0);
 
   size = run(packet_size, (int)sizeof(packet_size));
   CHECK(size == 4);
@@ -141,7 +141,7 @@ static void test_connect_and_configure(void) {
   CHECK(size == 2);
   CHECK(response[0] == 0x09);
   CHECK(response[1] == 0x00);
-  CHECK(sim_delay_ms_total() == 1);
+  CHECK(sim_delay_us_total() == 1);
 
   size = run(clock, (int)sizeof(clock));
   CHECK(size == 2);
@@ -366,31 +366,32 @@ static void test_queued_commands(void) {
 
   begin_test();
 
+  /* Each 0x7E packet is a complete atomic block and answers immediately. */
   size = run(queue_first, (int)sizeof(queue_first));
-  CHECK(size == 2);
+  CHECK(size == 6);
   CHECK(response[0] == 0x7F);
-  CHECK(response[1] == 0x00);
-  CHECK(sim_last_output_bits() == 0);
-
-  size = run(queue_second, (int)sizeof(queue_second));
-  CHECK(size == 2);
-  CHECK(response[0] == 0x7F);
-  CHECK(response[1] == 0x00);
-
-  size = run(final_connect, (int)sizeof(final_connect));
-  CHECK(size == 10);
-  CHECK(response[0] == 0x7F);
-  CHECK(response[1] == 3);
+  CHECK(response[1] == 2);
   CHECK(response[2] == 0x12);
   CHECK(response[3] == 0x00);
   CHECK(response[4] == 0x09);
   CHECK(response[5] == 0x00);
-  CHECK(response[6] == 0x09);
-  CHECK(response[7] == 0x00);
-  CHECK(response[8] == 0x02);
-  CHECK(response[9] == 0x01);
   CHECK(sim_last_output_bits() == 0xCC33);
-  CHECK(sim_delay_ms_total() == 2);
+  CHECK(sim_delay_us_total() == 1);
+
+  size = run(queue_second, (int)sizeof(queue_second));
+  CHECK(size == 4);
+  CHECK(response[0] == 0x7F);
+  CHECK(response[1] == 1);
+  CHECK(response[2] == 0x09);
+  CHECK(response[3] == 0x00);
+  CHECK(sim_delay_us_total() == 2);
+
+  /* A normal command is answered directly; no queued block is prepended. */
+  size = run(final_connect, (int)sizeof(final_connect));
+  CHECK(size == 2);
+  CHECK(response[0] == 0x02);
+  CHECK(response[1] == 0x01);
+  CHECK(sim_delay_us_total() == 2);
 
   size = run(execute, (int)sizeof(execute));
   CHECK(size == 8);
@@ -402,7 +403,7 @@ static void test_queued_commands(void) {
   CHECK(response[5] == 0x02);
   CHECK(response[6] == 0x40);
   CHECK(response[7] == 0x00);
-  CHECK(sim_delay_ms_total() == 4);
+  CHECK(sim_delay_us_total() == 4);
 
   size = run(execute_caps, (int)sizeof(execute_caps));
   CHECK(size == 5);

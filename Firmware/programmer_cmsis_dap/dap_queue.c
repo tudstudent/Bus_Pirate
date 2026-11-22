@@ -67,12 +67,6 @@ enum {
   DAP_JTAG_SEQUENCE_COUNT = 0x3F,
 };
 
-/*- Variables ---------------------------------------------------------------*/
-
-static uint8_t dap_queue_buffer[DAP_QUEUE_MAX_BYTES];
-static int dap_queue_used;
-static int dap_queue_count;
-
 /*- Request framing ---------------------------------------------------------*/
 
 /**
@@ -319,68 +313,8 @@ static int dap_queue_run_block(const uint8_t *req, int req_len, int count,
 
 /*- Public interface --------------------------------------------------------*/
 
-void dap_queue_init(void) {
-  dap_queue_used = 0;
-  dap_queue_count = 0;
-}
-
-int dap_queue_pending(void) {
-  return (dap_queue_count != 0);
-}
-
-int dap_queue_handle_queue(const uint8_t *req, int req_len, uint8_t *resp,
+int dap_queue_handle_block(const uint8_t *req, int req_len, uint8_t *resp,
                            int resp_max) {
-  int count;
-  int offset;
-  int appended;
-
-  if (resp_max < 2) {
-    return -1;
-  }
-
-  resp[0] = DAP_CMD_EXECUTE;
-  resp[1] = 0;
-
-  if (req_len < 2) {
-    return 2;
-  }
-
-  count = req[1];
-  offset = 2;
-  appended = 0;
-
-  /* Validate the whole packet before changing the queue. */
-  for (int i = 0; i < count; i++) {
-    if (offset >= req_len) {
-      return 2;
-    }
-    if (req[offset] == DAP_CMD_QUEUE) {
-      return 2;
-    }
-
-    int size = dap_queue_request_length(req + offset, req_len - offset, 0);
-    if (size <= 0 || size > req_len - offset) {
-      return 2;
-    }
-    offset += size;
-    appended += size;
-  }
-
-  if (appended > DAP_QUEUE_MAX_BYTES - dap_queue_used ||
-      count > DAP_QUEUE_MAX_COMMANDS - dap_queue_count) {
-    /* Silently drop an over-capacity queue packet; nothing is reordered. */
-    return 2;
-  }
-
-  memcpy(dap_queue_buffer + dap_queue_used, req + 2, (size_t)appended);
-  dap_queue_used += appended;
-  dap_queue_count += count;
-
-  return 2;
-}
-
-int dap_queue_handle_execute(const uint8_t *req, int req_len, uint8_t *resp,
-                             int resp_max) {
   int count;
   int executed;
   int used;
@@ -399,38 +333,6 @@ int dap_queue_handle_execute(const uint8_t *req, int req_len, uint8_t *resp,
   count = req[1];
   used = dap_queue_run_block(req + 2, req_len - 2, count, resp + 2,
                              resp_max - 2, 0, &executed);
-  if (used < 0) {
-    return -1;
-  }
-
-  resp[1] = (uint8_t)executed;
-
-  return 2 + used;
-}
-
-int dap_queue_flush(uint8_t *resp, int resp_max) {
-  int executed;
-  int used;
-
-  if (dap_queue_count == 0) {
-    return 0;
-  }
-
-  if (resp_max < 2) {
-    dap_queue_used = 0;
-    dap_queue_count = 0;
-    return -1;
-  }
-
-  resp[0] = DAP_CMD_EXECUTE;
-  resp[1] = 0;
-
-  used = dap_queue_run_block(dap_queue_buffer, dap_queue_used, dap_queue_count,
-                             resp + 2, resp_max - 2, 0, &executed);
-
-  dap_queue_used = 0;
-  dap_queue_count = 0;
-
   if (used < 0) {
     return -1;
   }

@@ -52,8 +52,8 @@ enum {
   (DAP_SWJ_SWCLK_TCK | DAP_SWJ_SWDIO_TMS | DAP_SWJ_TDI | DAP_SWJ_nTRST |      \
    DAP_SWJ_nRESET)
 
-/* Keep SWJ_Pins waits bounded even if the host asks for a long time. */
-#define DAP_SWJ_PINS_WAIT_LIMIT_MS 3000000UL
+/* Keep SWJ_Pins waits bounded to the CMSIS-DAP maximum (3 s). */
+#define DAP_SWJ_PINS_WAIT_LIMIT_US 3000000UL
 
 /*- Variables ---------------------------------------------------------------*/
 
@@ -89,14 +89,14 @@ static int dap_core_read_pins(void) {
 
 static int dap_core_delay(const uint8_t *req, int req_len, uint8_t *resp,
                           int resp_max) {
-  uint16_t milliseconds;
+  uint16_t microseconds;
 
   if (req_len < 3 || resp_max < 2) {
     return -1;
   }
 
-  milliseconds = (uint16_t)(req[1] | (req[2] << 8));
-  DAP_CONFIG_DELAY_MS(milliseconds);
+  microseconds = (uint16_t)(req[1] | (req[2] << 8));
+  DAP_CONFIG_DELAY_US(microseconds);
 
   resp[0] = DAP_CMD_DELAY;
   resp[1] = 0x00;
@@ -136,14 +136,16 @@ static int dap_core_swj_pins(const uint8_t *req, int req_len, uint8_t *resp,
     DAP_CONFIG_nRESET_write(value & DAP_SWJ_nRESET);
   }
 
+  if (wait > DAP_SWJ_PINS_WAIT_LIMIT_US) {
+    wait = DAP_SWJ_PINS_WAIT_LIMIT_US;
+  }
+
   wait_mask = select & DAP_SWJ_WRITABLE_MASK;
-  for (elapsed = 0; wait != 0 && elapsed < wait &&
-                    elapsed < DAP_SWJ_PINS_WAIT_LIMIT_MS;
-       elapsed++) {
+  for (elapsed = 0; elapsed < wait; elapsed++) {
     if ((dap_core_read_pins() & wait_mask) == (value & wait_mask)) {
       break;
     }
-    DAP_CONFIG_DELAY_MS(1);
+    DAP_CONFIG_DELAY_US(1);
   }
 
   resp[0] = DAP_CMD_SWJ_PINS;
@@ -221,7 +223,6 @@ int dap_internal_process_one(uint8_t *req, int req_len, uint8_t *resp,
 /*- Public interface --------------------------------------------------------*/
 
 int dap_core_init(void) {
-  dap_queue_init();
   dap_init();
 
   return 0;
@@ -230,7 +231,6 @@ int dap_core_init(void) {
 int dap_core_process(const uint8_t *req, int req_len, uint8_t *resp,
                      int resp_max) {
   int command;
-  int used = 0;
   int added;
 
   if (req == NULL || resp == NULL || req_len < 1 ||
@@ -241,29 +241,13 @@ int dap_core_process(const uint8_t *req, int req_len, uint8_t *resp,
   memcpy(dap_core_request, req, (size_t)req_len);
   command = dap_core_request[0];
 
-  if (command == DAP_CMD_QUEUE) {
-    return dap_queue_handle_queue(dap_core_request, req_len, resp, resp_max);
-  }
-
   /*
-   * A non-queue packet executes pending queued commands first.  Its response
-   * therefore starts with a [0x7F, count, responses...] block.
+   * 0x7E and 0x7F carry the same complete atomic block in one packet and both
+   * answer with [0x7F, count, responses...].  There is no state between USB
+   * packets: the transport sends one response for each request packet.
    */
-  if (dap_queue_pending()) {
-    added = dap_queue_flush(resp, resp_max);
-    if (added < 0) {
-      return -1;
-    }
-    used = added;
-  }
-
-  if (command == DAP_CMD_EXECUTE) {
-    added = dap_queue_handle_execute(dap_core_request, req_len, resp + used,
-                                     resp_max - used);
-    if (added < 0) {
-      return -1;
-    }
-    return used + added;
+  if (command == DAP_CMD_QUEUE || command == DAP_CMD_EXECUTE) {
+    return dap_queue_handle_block(dap_core_request, req_len, resp, resp_max);
   }
 
   /*
@@ -271,14 +255,13 @@ int dap_core_process(const uint8_t *req, int req_len, uint8_t *resp,
    * synchronous core has no transfer in flight, so there is no response.
    */
   if (!dap_filter_request(dap_core_request)) {
-    return used;
+    return 0;
   }
 
-  added = dap_internal_process_one(dap_core_request, req_len, resp + used,
-                                   resp_max - used);
+  added = dap_internal_process_one(dap_core_request, req_len, resp, resp_max);
   if (added <= 0) {
     return -1;
   }
 
-  return used + added;
+  return added;
 }

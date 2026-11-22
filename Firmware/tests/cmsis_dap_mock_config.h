@@ -25,14 +25,14 @@
 
 #define DAP_CONFIG_VENDOR_STR "Bus Pirate"
 #define DAP_CONFIG_PRODUCT_STR "Bus Pirate CMSIS-DAP"
-#define DAP_CONFIG_CMSIS_DAP_VER_STR "2.0.0"
-#define DAP_CONFIG_FW_VER_STR "2.0.0"
+#define DAP_CONFIG_CMSIS_DAP_VER_STR "2.1.0"
+#define DAP_CONFIG_FW_VER_STR "9.0"
 
 #define DAP_CONFIG_PERFORMANCE_ATTR
 #define DAP_CONFIG_DELAY_CONSTANT 64
 #define DAP_CONFIG_FAST_CLOCK 1000000
 
-#define DAP_CONFIG_DELAY_MS(milliseconds) sim_delay_ms(milliseconds)
+#define DAP_CONFIG_DELAY_US(microseconds) sim_delay_us(microseconds)
 
 static inline void DAP_CONFIG_SWCLK_TCK_write(int value) {
   sim_swclk_write(value);

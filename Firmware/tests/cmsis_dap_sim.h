@@ -35,6 +35,7 @@ void sim_nreset_write(int value);
 int sim_nreset_read(void);
 void sim_reset_target(void);
 void sim_delay_ms(uint32_t milliseconds);
+void sim_delay_us(uint32_t microseconds);
 
 uint32_t sim_selected_target(void);
 uint32_t sim_last_abort(void);
@@ -43,6 +44,7 @@ uint32_t sim_line_resets(void);
 uint32_t sim_parity_errors(void);
 uint32_t sim_reset_targets(void);
 uint32_t sim_delay_ms_total(void);
+uint32_t sim_delay_us_total(void);
 
 uint32_t sim_memory_read(uint32_t address);
 void sim_memory_write(uint32_t address, uint32_t value);
