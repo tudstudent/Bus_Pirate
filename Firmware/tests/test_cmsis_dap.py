@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-only
+
 """Host-native conformance tests for the CMSIS-DAP core.
 
 Compiles the production dap.c, dap_core.c and dap_queue.c against a mock

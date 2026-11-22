@@ -174,6 +174,12 @@ CMSIS-DAP probe is attached.  The pyOCD path is not yet verified on hardware.
   Zadig) before OpenOCD or pyOCD can open it.  A first-time binding may reset
   the device; the firmware re-enumerates the same DAP identity.
 
+## Licensing
+
+The SWD core is GPL-3.0-only; the BP-added USB/build code is Apache-2.0; the
+imported Free-DAP core remains BSD-3-Clause.  See
+[the firmware licensing map](../../../Firmware/programmer_cmsis_dap/README.licensing.md).
+
 ## What is still pending
 
 - The idle value: five minutes is verified mechanically (295 s) but is short

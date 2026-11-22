@@ -1,3 +1,5 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+
 /*
  * Native-only simulated SWD target for the CMSIS-DAP core tests.
  *

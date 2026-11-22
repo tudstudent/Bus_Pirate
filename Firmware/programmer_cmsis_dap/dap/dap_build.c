@@ -1,4 +1,11 @@
 /*
+ * SPDX-License-Identifier: Apache-2.0
+ *
+ * The included dap.c/dap.h remain under their BSD-3-Clause license;
+ * see dap/LICENSE.
+ */
+
+/*
  * Build shim for the imported Free-DAP core.
  *
  * The upstream dap.c/dap.h stay unmodified.  This file lets the project list

@@ -1,3 +1,5 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+
 /*
  * Host-native conformance tests for the Bus Pirate v4 CMSIS-DAP core.
  *

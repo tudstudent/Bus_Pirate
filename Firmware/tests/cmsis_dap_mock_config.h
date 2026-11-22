@@ -1,3 +1,5 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+
 /*
  * Host-native dap_config.h for the CMSIS-DAP core conformance tests.
  *

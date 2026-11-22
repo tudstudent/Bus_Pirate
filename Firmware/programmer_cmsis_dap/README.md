@@ -31,6 +31,12 @@ the user-facing page is
 The PHY stays inline in `dap_config.h`; it is small enough that a separate
 `swd_phy.c` would add no value.
 
+## Licensing
+
+The SWD core is **GPL-3.0-only**.  The BP-added USB/build code and integration
+snippets are **Apache-2.0**.  The imported Free-DAP core remains
+**BSD-3-Clause**.  See [README.licensing.md](README.licensing.md).
+
 ## Build
 
 The personality is part of the default v4 image and is selected at runtime:

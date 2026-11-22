@@ -1,3 +1,5 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+
 /*
  * Native-test stand-in for the firmware base.h.
  *
