@@ -1,0 +1,99 @@
+/**
+ * @file usb_cmsis_dap.h
+ *
+ * @brief CMSIS-DAP v2 personality - USB bulk transport.
+ *
+ * The CMSIS-DAP v2 host protocol runs over a vendor-class interface with one
+ * bulk OUT and one bulk IN endpoint on endpoint 2.  This module owns the
+ * descriptors, the CDC-to-DAP re-enumeration and the endpoint 2 packet path;
+ * the command framing lives in cmsis_dap.c.
+ */
+
+#ifndef BP_USB_CMSIS_DAP_H
+#define BP_USB_CMSIS_DAP_H
+
+#include "base.h"
+
+#ifdef BP_ENABLE_CMSIS_DAP_SUPPORT
+
+/** USB bulk packet size for both endpoint 2 directions. */
+#define USB_CMSIS_DAP_PACKET_SIZE 64
+
+/** Vendor ID: the Bus Pirate's registered Dangerous Prototypes VID. */
+#define USB_CMSIS_DAP_VID 0x04D8
+
+/** Product ID: dedicated CMSIS-DAP v2 bulk personality. */
+#define USB_CMSIS_DAP_PID 0xFB01
+
+/** Result of one complete request transfer. */
+typedef enum {
+  USB_CMSIS_DAP_READ_OK = 0,
+  USB_CMSIS_DAP_READ_LINK_LOST,
+  USB_CMSIS_DAP_READ_OVERSIZE
+} usb_cmsis_dap_read_result_t;
+
+/** True while the CMSIS-DAP personality owns endpoint 2. */
+extern volatile bool cmsis_dap_usb_personality_active;
+
+/**
+ * @brief Load the CMSIS-DAP descriptors before usb_start().
+ *
+ * Marks the personality active so user_configured_init() arms endpoint 2
+ * instead of the CDC endpoints.
+ */
+void usb_cmsis_dap_initialize(void);
+
+/** Arm the bulk endpoint 2 pair (called from user_configured_init()). */
+void usb_cmsis_dap_configure_endpoints(void);
+
+/**
+ * @brief Detach, reload the CMSIS-DAP descriptors and attach again.
+ *
+ * Mirrors the AVRISP-MKII re-enumeration path.  Used to recover a stalled or
+ * reset link while the personality remains selected.
+ *
+ * @return true when the bus left the SE0 reset state.
+ */
+bool usb_cmsis_dap_restart(void);
+
+/**
+ * @brief Restore the default CDC descriptors and wait for configuration.
+ *
+ * This is the recovery path when the DAP core cannot start.  It follows the
+ * AVRISP-MKII detach/attach sequence and retries until the host configures the
+ * CDC device again.
+ */
+void usb_cmsis_dap_restore_cdc(void);
+
+/**
+ * @brief Receive one complete request.
+ *
+ * Packets are accumulated until a short packet or a ZLP terminates the
+ * transfer.  An oversized request is drained through its terminator before
+ * USB_CMSIS_DAP_READ_OVERSIZE is returned.
+ *
+ * @param[out] buffer destination for up to @p capacity request bytes.
+ * @param[in] capacity destination size in bytes.
+ * @param[out] length number of valid bytes in @p buffer.
+ *
+ * @return transfer result.
+ */
+usb_cmsis_dap_read_result_t usb_cmsis_dap_read_request(
+    uint8_t *buffer, uint16_t capacity, uint16_t *length);
+
+/**
+ * @brief Send one complete response.
+ *
+ * The response is split into 64-byte packets.  A response whose length is an
+ * exact multiple of 64 is terminated with a ZLP.
+ *
+ * @param[in] buffer response bytes.
+ * @param[in] length number of response bytes.
+ *
+ * @return true when the whole response was queued; false on link loss.
+ */
+bool usb_cmsis_dap_send_response(const uint8_t *buffer, uint16_t length);
+
+#endif /* BP_ENABLE_CMSIS_DAP_SUPPORT */
+
+#endif /* BP_USB_CMSIS_DAP_H */
