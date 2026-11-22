@@ -148,22 +148,28 @@ bridge**:
 2. Open the CDC port at 115200.
 3. Enter binary mode with 20 × `0x00`; expect `BBIO1`.
 4. `0x03` → `ART1`; `0x51` → 3.3 V Vpu; `0x4C` → supply + pull-ups;
-   `0x64` → 9600 baud; `0x02` → echo on.
+   `0x68` → 115200 (or `0x64` → 9600); `0x02` → echo on.
 5. For each test byte, send `0x10 <byte>`; expect the two `0x01` ACKs and the
    echoed byte.  `0x10` is the one-byte bulk command.
 6. `0x00` → `BBIO1`; `0x0F` → terminal.
 
 This proves the CDC bulk path, the UART transmitter, the loopback receiver and
 the echo path.  It needs no target and no stack change.  The companion script
-is `Firmware/tests/uart_binary_loopback.py`.
+is `Firmware/tests/uart_binary_loopback.py`; it defaults to 115200 and also
+accepts `--uart-baud 9600`.
 
-Status on 2026-11-22: the setup commands (`ART1`, Vpu 3.3 V, supply + pull-ups,
-9600 baud, echo on) pass on `aef50fcb`.  The first loopback attempt had no
-echo.  An SPI loopback on the same two pins (`0x01`, `0x51`, `0x4C`,
-`0x10 0x55`) returned `0xFF`, so **MISO was not seeing MOSI**.  Pin 1 (MOSI)
-and pin 3 (MISO) have pin 2 (CLK) between them; a two-pin shunt on 1-2 connects
-MOSI to CLK and gives exactly this result.  Use a wire from pin 1 to pin 3.
-With that wire the UART echo is the pass criterion.
+Status on 2026-11-22: **PASS on `aef50fcb` with a wire from pin 1 to pin 3**:
+
+- At **9600 and 115200**, the single-byte loopback returned `55`, `AA`, `42`
+  and `5A` exactly.
+- At **9600 and 115200**, a 16-byte bulk (`0x1F`) returned the 17 ACKs and the
+  exact 16-byte echo.
+- Vpu 3.3 V and pull-ups were enabled; echo was on; the test left with `0x00`
+  and `0x0F` and returned to `HiZ>` without a NORMAL press.
+
+The first attempt used a shunt on 1-2 (MOSI-CLK) and read `0xFF`; the SPI
+loopback check below distinguishes that wiring error.  Pin 1 is MOSI and pin 3
+is MISO, with pin 2 (CLK) between them.
 
 A quick wiring check that does not need the UART: `20 × 0x00` → `BBIO1`,
 `0x01` → `SPI1`, `0x51` (Vpu 3.3 V), `0x4C` (power + pull-ups), then
@@ -184,7 +190,8 @@ The CDC ACM stack already handles the important control requests:
   them**.  A test on the current image toggled all four DTR/RTS combinations:
   the `v` pin table stayed unchanged (AUX/AUX1/AUX2/CS all input/low).
 - The CDC bulk endpoints and the UART are already bridged by the binary UART
-  path.
+  path.  The loopback above proves the **USB-CDC ↔ UART data path at 9600 and
+  115200** on the current stack.
 
 A **raw bridge personality** can therefore be built on the **current stack**:
 
@@ -220,7 +227,7 @@ deferred stack work is for two different things:
 
 | Priority | Item | Unlocks | Effort |
 |---|---|---|---|
-| P0 | Raw USB-CDC UART bridge; store/apply line coding; map DTR/RTS; clean exit | BIOS/UEFI console, ESP32/ESP8266, STM32 bootloader, Arduino, MSP430 BSL, SerialUPDI | Low |
+| P0 | Raw USB-CDC UART bridge; store/apply line coding; map DTR/RTS; clean exit | BIOS/UEFI console, ESP32/ESP8266, STM32 bootloader, Arduino, MSP430 BSL, SerialUPDI | Low — the binary data path is verified; the remaining work is the personality/convenience layer |
 | P1 | SPI NOR flash validation; flashrom or dedicated personality | BIOS/firmware flash | Low-medium |
 | P1 | MSP430 BSL over the UART bridge | MSP430 flash | Low after P0 |
 | P2 | AVR UPDI (SerialUPDI or dedicated) | New ATtiny/ATmega0 | Medium |
@@ -240,7 +247,7 @@ deferred stack work is for two different things:
 | MSP430 (3.3 V) | BSL/SBW/JTAG | Not available |
 | 3.3 V SPI NOR (W25Q/MX25L class) | flashrom / SPI flash | Needed |
 | 1.8 V SPI NOR + adapter | 1.8 V BIOS | Needed |
-| Jumper MOSI↔MISO | UART loopback | Ready to test |
+| Jumper MOSI↔MISO | UART loopback | PASS at 9600 and 115200, including a 16-byte bulk |
 | 3.3 V USB-UART adapter / ESP32 / STM32 | Raw bridge, DTR/RTS | Adapter or target needed |
 
 ## Constraints

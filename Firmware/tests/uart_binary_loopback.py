@@ -33,6 +33,16 @@ def read_quiet(ser, quiet=0.15, limit=1.0):
     return bytes(data)
 
 
+def read_exact(ser, count, timeout=1.0):
+    end = time.time() + timeout
+    data = bytearray()
+    while len(data) < count and time.time() < end:
+        chunk = ser.read(count - len(data))
+        if chunk:
+            data.extend(chunk)
+    return bytes(data)
+
+
 def expect(label, got, want):
     if got.startswith(want):
         print(f"PASS {label}: {got[:len(want)].hex()}")
@@ -45,7 +55,10 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--port", default="COM6")
     parser.add_argument("--baud", type=int, default=115200,
-                        help="CDC port rate; the target UART is 9600")
+                        help="CDC port rate")
+    parser.add_argument("--uart-baud", type=int, default=115200,
+                        choices=(9600, 115200),
+                        help="target UART rate")
     parser.add_argument("--pattern", default="55AA425A")
     args = parser.parse_args()
 
@@ -78,9 +91,10 @@ def main():
         ser.write(b"\x4c")
         ok &= expect("supply + pull-ups", ser.read(1), b"\x01")
 
-        # Preset 9600 baud (0x64) and echo on (0x02).
-        ser.write(b"\x64")
-        ok &= expect("baud 9600", ser.read(1), b"\x01")
+        # Preset the target UART baud (0x68 = 115200, 0x64 = 9600) and echo on.
+        preset = 0x68 if args.uart_baud == 115200 else 0x64
+        ser.write(bytes([preset]))
+        ok &= expect(f"baud {args.uart_baud}", ser.read(1), b"\x01")
         ser.write(b"\x02")
         ok &= expect("echo on", ser.read(1), b"\x01")
 
@@ -100,6 +114,19 @@ def main():
             else:
                 print(f"FAIL loopback {byte:02X}: got {echoed.hex()}")
                 ok = False
+
+        # One 16-byte bulk: 1 command ACK + 16 byte ACKs + 16 echoed bytes.
+        bulk = bytes([0x55, 0xAA, 0x42, 0x5A, 0xA5, 0x3C, 0xC3, 0x0F,
+                      0xF0, 0x11, 0x22, 0x33, 0x44, 0x66, 0x77, 0x88])
+        ser.reset_input_buffer()
+        ser.write(bytes([0x1F]) + bulk)
+        response = read_exact(ser, 1 + len(bulk) + len(bulk))
+        acks_ok = response[:1 + len(bulk)] == b"\x01" * (1 + len(bulk))
+        echo_ok = response[1 + len(bulk):] == bulk
+        print(f"{'PASS' if acks_ok and echo_ok else 'FAIL'} "
+              f"bulk-16 loopback: acks={acks_ok} echo={echo_ok} "
+              f"rx={response.hex()}")
+        ok &= acks_ok and echo_ok
 
     finally:
         # Leave the UART command loop even if a check failed.
