@@ -77,9 +77,11 @@
 
 /*
  * Keep all requests on the slow (delay-counted) path.  The no-delay fast path
- * is compiled but not selected; its real ceiling is bench-pending.
+ * is compiled but not selected: 32768 is one above the largest scaled request
+ * (32767), so no host request can select the uncalibrated fast path until it
+ * is measured.
  */
-#define BP_CMSIS_DAP_TIMING_FAST_CLOCK_HZ 1000000UL
+#define BP_CMSIS_DAP_TIMING_FAST_CLOCK_HZ 32768UL
 
 /* DAP_ResetTarget drives nRESET low for this long, then releases it. */
 #define BP_CMSIS_DAP_TIMING_RESET_PULSE_MS 10U
