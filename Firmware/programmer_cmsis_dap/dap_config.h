@@ -1,14 +1,3 @@
-/*
- * This file is part of the Bus Pirate project
- * (http://code.google.com/p/the-bus-pirate/).
- *
- * To the extent possible under law, the Bus Pirate project has waived all
- * copyright and related or neighboring rights to Bus Pirate.  This work is
- * published from United States.
- *
- * For details see: http://creativecommons.org/publicdomain/zero/1.0/.
- */
-
 /**
  * @file dap_config.h
  *
