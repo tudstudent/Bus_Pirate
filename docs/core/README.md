@@ -125,7 +125,7 @@ host models, not a PIC24, SIE or electrical simulator.
 | `capability_*` front ends | [auxiliary](../capabilities/auxiliary/README.md), [adc](../capabilities/adc/README.md) |
 | `capability_*` test/power | [selftest](../capabilities/selftest/README.md), [smps](../capabilities/smps/README.md), [lcd](../capabilities/lcd/README.md) |
 | `tool_*` | [basic](../tools/basic/README.md), [xsvf](../tools/xsvf/README.md), [openocd](../tools/openocd/README.md) |
-| `programmer_*` | [avrisp](../programmers/avrisp/README.md), [pic](../programmers/pic/README.md) |
+| `programmer_*` | [avrisp](../programmers/avrisp/README.md), [pic](../programmers/pic/README.md), [cmsis_dap](../programmers/cmsis_dap/README.md) |
 | base prompt layer | [generic](../generic/README.md) |
 
 The cross-group symbol index and the return path to the code are

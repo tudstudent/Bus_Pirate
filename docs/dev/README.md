@@ -143,5 +143,7 @@ hello is `F1 05 00 4B`: device ID `F1` (241), loader version `05 00` (5.0), `K`.
 - [docs/SPEC.md](../SPEC.md) — function and capability index.
 - [docs/programmers/avrisp/README.md](../programmers/avrisp/README.md) — the
   AVRISP-MKII personality.
+- [docs/programmers/cmsis_dap/README.md](../programmers/cmsis_dap/README.md) —
+  the CMSIS-DAP v2 SWD probe personality (opt-in v4 build).
 - [docs/protocol/jtag/xsvf.md](../protocol/jtag/xsvf.md) — the firmware XSVF
   player; the host side is `bp xsvf` in [tooling.md](tooling.md).

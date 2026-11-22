@@ -94,6 +94,14 @@ XSVF player — are entered from the binary layer; see §6.
 | serial route (framed STK500v2 over CDC) | - | x | ISP only; avrdude `-c stk500v2 -P COMx` | ✓ |
 | rescue clock / AVR053 OSCCAL | - | x | calibration not verified | ✓ |
 
+### 3.1 CMSIS-DAP v2 SWD probe (opt-in v4 build)
+
+| Function | v3 | v4 | Notes | Docs |
+|---|---|---|---|---|
+| USB personality (CMSIS-DAP v2 bulk / SWD) | - | x | opt-in `CMSIS_DAP=1` build; OpenOCD/pyOCD/GDB; hardware validation pending | ✓ [programmers/cmsis_dap/](programmers/cmsis_dap/README.md) |
+| · SWD debug and flash transport | - | x | Free-DAP core; full v2.1 atomic commands; SWO trace pending | ✓ |
+| · multi-drop / dormant-to-SWD | - | x | command path present; hardware validation pending | ✓ |
+
 ## 4. Logic analyzer — SUMP
 
 | Function | v3 | v4 | Notes | Docs |
