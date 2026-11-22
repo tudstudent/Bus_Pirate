@@ -158,9 +158,17 @@ the echo path.  It needs no target and no stack change.  The companion script
 is `Firmware/tests/uart_binary_loopback.py`.
 
 Status on 2026-11-22: the setup commands (`ART1`, Vpu 3.3 V, supply + pull-ups,
-9600 baud, echo on) pass on `aef50fcb`.  Without the MOSI↔MISO jumper the echo
-is absent as expected; the script reports it and leaves the UART mode cleanly
-(`0x00`, `0x0F`).  Add the jumper to get the PASS.
+9600 baud, echo on) pass on `aef50fcb`.  The first loopback attempt had no
+echo.  An SPI loopback on the same two pins (`0x01`, `0x51`, `0x4C`,
+`0x10 0x55`) returned `0xFF`, so **MISO was not seeing MOSI**.  Pin 1 (MOSI)
+and pin 3 (MISO) have pin 2 (CLK) between them; a two-pin shunt on 1-2 connects
+MOSI to CLK and gives exactly this result.  Use a wire from pin 1 to pin 3.
+With that wire the UART echo is the pass criterion.
+
+A quick wiring check that does not need the UART: `20 × 0x00` → `BBIO1`,
+`0x01` → `SPI1`, `0x51` (Vpu 3.3 V), `0x4C` (power + pull-ups), then
+`0x10 0x55`.  The reply is `0x01 0x55` when pin 1 is wired to pin 3; it is
+`0x01 0xFF` when MISO is still floating.  Leave with `0x00`, then `0x0F`.
 
 The one-way bridge test is the same until `0x0F`; then send raw bytes, verify
 the loopback, and press **NORMAL** to leave.  Use it only when the button is

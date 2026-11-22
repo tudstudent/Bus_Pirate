@@ -118,8 +118,10 @@ def main():
         ser.close()
 
     if not ok:
-        print("Check the MOSI pin 1 to MISO pin 3 jumper, the pull-ups, and "
-              "that the target UART is at 9600 8N1.")
+        print("Check the MOSI pin 1 to MISO pin 3 wire.  Pin 2 (CLK) is "
+              "between them; a two-pin shunt on 1-2 connects MOSI to CLK and "
+              "gives the same empty echo.  An SPI loopback (0x01, 0x51, 0x4C, "
+              "0x10 0x55) that reads 0xFF means MISO is not connected.")
     return 0 if ok else 1
 
 
