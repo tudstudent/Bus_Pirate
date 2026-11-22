@@ -203,6 +203,10 @@ bool usb_cmsis_dap_send_response(const uint8_t *buffer, uint16_t length) {
   return usb_cmsis_dap_send_packet(buffer, length);
 }
 
+bool usb_cmsis_dap_flush_response(void) {
+  return usb_cmsis_dap_wait_in();
+}
+
 bool usb_cmsis_dap_request_pending(void) {
   if (usb_device_state < CONFIGURED_STATE || cmsis_dap_ep_out == NULL) {
     return false;

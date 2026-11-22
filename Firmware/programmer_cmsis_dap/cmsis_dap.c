@@ -112,6 +112,7 @@ void cmsis_dap_enter(void) {
       }
 
       if (dap_core_should_exit()) {
+        (void)usb_cmsis_dap_flush_response();
         break;
       }
     } else {

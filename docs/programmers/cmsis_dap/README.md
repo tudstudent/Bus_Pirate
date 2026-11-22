@@ -1,13 +1,15 @@
 # CMSIS-DAP v2 SWD probe
 
-**Status: entry/exit bench-verified; command and SWD validation pending.**
-On a v4 (bench build `8bb9c8ba`): normal CDC boot, `BBIO1`, entry `0x0A`
-re-enumerates as `04D8:FB01` with the product string `Bus Pirate v4
-CMSIS-DAP`, the 120 s startup timeout restores CDC and `BBIO1`, and `0x0F`
-returns to the terminal.  The AVRISP-MKII `0x08` entry still enumerates
-`03EB:2104` and times out back to CDC.  The interface-string read-back, EP2
-bulk command flow, SWD timing, SWO and target operation are not yet verified.
-Do not treat host commands as bench-tested.
+**Status: entry/exit and command surface bench-verified; SWD targets and SWO
+pending.**  On a v4 (bench build `8bb9c8ba`): normal CDC boot, `BBIO1`, entry
+`0x0A` re-enumerates as `04D8:FB01`, the 120 s startup timeout restores CDC and
+`BBIO1`, and `0x0F` returns to the terminal.  Over WinUSB/pyusb the interface
+string, `DAP_Info`, Connect, clock, SWJ pins, SWJ/SWD sequences, no-target
+Transfer/Block, Execute/Queue, an exact 64-byte request and malformed-request
+rejection were exercised.  The AVRISP-MKII `0x08` entry still enumerates
+`03EB:2104`.  SWD with a real target, SWO and the final idle policy are pending.
+The vendor exit restores CDC; its reply-flush fix is in the branch but not in
+the bench build.
 
 **Applies to:** Bus Pirate **v4** only (`PIC24FJ256GB106`).  The v3 has no USB
 device port; a v3 build with the feature switch stops with a compile-time
@@ -171,13 +173,14 @@ CMSIS-DAP probe is attached.  The pyOCD path is not yet verified on hardware.
 
 ## What is still pending
 
-- Final descriptor read-back (interface string, 200 mA) and EP2 bulk command
-  flow over WinUSB/libusb.
 - The idle exit: the 120 s startup timeout is verified; run a GDB session idle
   at 1, 5 and 30 minutes and choose the five-minute provisional value, a longer
   value, no timeout, or vendor-exit only.  Record the decision in the
   investigation's test list.
-- SWD line reset, JTAG-to-SWD, IDCODE, DP/AP access, parity and turnaround.
+- The vendor-exit reply flush: the branch waits for the IN packet to be read
+  before restoring CDC; confirm after reflash.
+- SWD with a real target: IDCODE, DP/AP access, parity/ACK, flash programming.
+- nRESET and reset-target behavior on a real target.
 - SWCLK timing at 500 kHz and above; no rate is verified.
 - nRESET behaviour and SWO capture.
 - OpenOCD and pyOCD on Windows and Linux, and GDB through either host.

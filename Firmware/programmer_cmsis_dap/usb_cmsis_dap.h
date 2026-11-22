@@ -66,6 +66,16 @@ void usb_cmsis_dap_restore_cdc(void);
 bool usb_cmsis_dap_request_pending(void);
 
 /**
+ * @brief Wait for the host to read the last queued response.
+ *
+ * Used before the vendor-exit personality teardown so the [0x80, 0x00] reply
+ * is delivered before the IN endpoint disappears.  Bounded by the IN timeout.
+ *
+ * @return true when the endpoint was released by the host.
+ */
+bool usb_cmsis_dap_flush_response(void);
+
+/**
  * @brief Receive one complete request.
  *
  * One bulk OUT packet is one complete CMSIS-DAP request: a full 64-byte packet

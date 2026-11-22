@@ -260,8 +260,24 @@ Connect through OpenOCD or pyOCD; load, step, break, watch and reset.
 - **PASS:** AVRISP-MKII `0x08` still enumerates `03EB:2104`; its 120 s startup
   timeout restores CDC and the terminal.  Both personalities coexist in the
   default image.
-- **Pending:** interface-string read-back and EP2 command flow (WinUSB
-  binding), idle/vendor exit with a real DAP request, SWD timing and targets.
+- **PASS (pyusb/WinUSB):** interface string `CMSIS-DAP`; product
+  `Bus Pirate CMSIS-DAP`; serial `00000001`; CMSIS-DAP version `2.1.0`;
+  firmware version `9.0`; capabilities `0x11`; packet count 1; packet size 64.
+- **PASS:** `DAP_Connect` SWD; `DAP_SWJ_Clock` 1 MHz accepted and 0 rejected;
+  `DAP_SWJ_Pins` nRESET high/low read-back 0x83/0x03.
+- **PASS:** `DAP_SWJ_Sequence`; `DAP_SWD_Sequence` line reset and TARGETSEL;
+  no target returns input `0x1F` without hanging.
+- **PASS:** `DAP_Transfer` DP IDCODE and `DAP_TransferBlock` with no target
+  return a no-ACK result and do not hang.
+- **PASS:** `DAP_ExecuteCommands` and `DAP_QueueCommands` both return
+  `[0x7F, 2, 0x10, 0x83, 0x09, 0x00]`.
+- **PASS:** an exact 64-byte `DAP_Transfer` request is processed as one packet;
+  truncated clock/WriteABORT and an oversized TransferBlock return `0xFF`.
+- **PASS with note:** `[0x80, 0x00]` restores CDC; the bench build did not
+  deliver the reply before detaching, so the host saw a pipe error.  The branch
+  now waits for the IN flush before restoring CDC; reflash to confirm.
+- **Pending:** the idle-exit duration (watcher running), SWD timing with a real
+  target, and SWO.
 
 ### Acceptance
 
