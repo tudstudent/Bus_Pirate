@@ -1,7 +1,9 @@
 # CMSIS-DAP v2 / SWD — starter branch
 
-**Status:** starter. This branch contains the design base and the complete
-build investigation; no CMSIS-DAP code is implemented yet.
+**Status:** core implemented. This branch contains the design base, the
+complete build investigation, the v4 Free-DAP configuration, the two-function
+DAP wrapper, the v2.1 atomic-command layer and a host-native conformance
+harness. The USB bulk personality and build wiring are still separate work.
 
 This is the SWD sibling of the AVRISP-MKII personality: the v4 enumerates as a
 standard CMSIS-DAP v2 probe over USB bulk, and OpenOCD/pyOCD/GDB use it
@@ -41,10 +43,14 @@ CMSIS-DAP v2 protocol  (the contract)
 
 - [swd-cmsis-dap-investigation.md](swd-cmsis-dap-investigation.md) — the
   complete build specification and acceptance matrix.
-- `Firmware/programmer_cmsis_dap/README.md` — the destination for the
-  implementation.
-- No build flag, descriptor or source is wired yet. The default v4 image is
-  unchanged.
+- `Firmware/programmer_cmsis_dap/` — `dap_config.h`, `dap_core.c/h`,
+  `dap_queue.c/h` and the imported Free-DAP core. See its
+  [README](../../Firmware/programmer_cmsis_dap/README.md) for the pin map,
+  clock scaling and queue semantics.
+- `Firmware/tests/test_cmsis_dap.py` — host-native core conformance tests with
+  a simulated SWD target.
+- No build flag, descriptor or USB transport is wired yet. The default v4
+  image is unchanged, and no hardware validation has been performed.
 
 ## First implementation steps
 
