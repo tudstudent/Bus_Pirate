@@ -292,6 +292,10 @@ Connect through OpenOCD or pyOCD; load, step, break, watch and reset.
   0/3.5 V levels); exactly **255 clocks**; bits LSB-first (`0101…`).  The
   1 MHz request is not reached; calibration is a target-time bug fix, not new
   architecture.
+- **PASS with behaviour note:** `dev.reset()` re-enumerated the same DAP
+  identity and the personality continued; it does not return to CDC.  The docs
+  now say that a USB bus reset keeps the probe available; idle, vendor exit,
+  interface deconfiguration or a board reset are the leave paths.
 - **Pending:** SWD timing with a real target and SWO.
 
 ### Acceptance

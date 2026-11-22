@@ -10,9 +10,10 @@ request and malformed-request rejection were exercised.  A request followed by
 idle exits after the five-minute budget (measured 295 s) and restores CDC.  The
 AVRISP-MKII `0x08` entry still enumerates `03EB:2104`.  A 1 MHz clock request
 measured **357–370 kHz** on the OWON scope; a full 255-bit 0xAA burst has
-exactly 255 clocks, LSB-first bits and 0/3.5 V levels.  SWD with a real target,
-SWO and the final idle value are pending.  The vendor exit restores CDC; its
-reply-flush fix is in the branch but not in the bench build.
+exactly 255 clocks, LSB-first bits and 0/3.5 V levels.  pyOCD 0.46.1 lists the
+probe.  SWD with a real target, SWO, OpenOCD discovery and the final idle value
+are pending.  The vendor exit restores CDC; its reply-flush fix is in the
+branch but not in the bench build.
 
 **Applies to:** Bus Pirate **v4** only (`PIC24FJ256GB106`).  The v3 has no USB
 device port; a v3 build with the feature switch stops with a compile-time
@@ -52,8 +53,12 @@ device port; forcing the feature on a v3 build stops with:
    complete request.
 4. The personality ends on:
    - the provisional five-minute idle budget after the last request,
-   - a USB reset or interface deconfiguration,
+   - an interface deconfiguration,
+   - a board reset,
    - the vendor command `[0x80, 0x00]`.
+
+A USB bus reset re-enumerates the same DAP identity and the personality
+continues; it does not return to CDC.
 
 On the way out it releases the SWD pins, restores CDC and returns to `BBIO1`.
 Send `0x0F` from `BBIO1` for the terminal.  Empty packets (ZLPs) extend
@@ -163,8 +168,10 @@ pyocd gdbserver -t stm32f103rc
 ```
 
 pyOCD's CMSIS-DAP v2 matcher uses the interface string `CMSIS-DAP`, which the
-descriptor set now provides.  Choose the probe with `--uid` if more than one
-CMSIS-DAP probe is attached.  The pyOCD path is not yet verified on hardware.
+descriptor set provides.  pyOCD 0.46.1 lists the probe as
+`Dangerous Prototypes Bus Pirate v4 CMSIS-DAP` with UID `00000001`; target
+operations still need hardware.  Choose the probe with `--uid` if more than
+one CMSIS-DAP probe is attached.
 
 ### Host drivers (not validated)
 
@@ -194,7 +201,7 @@ imported Free-DAP core remains BSD-3-Clause.  See
 - nRESET and reset-target behavior on a real target.
 - SWCLK timing at 500 kHz and above; no rate is verified.
 - nRESET behaviour and SWO capture.
-- OpenOCD and pyOCD on Windows and Linux, and GDB through either host.
+- OpenOCD discovery; pyOCD target sessions and GDB through either host.
 - Multi-drop, dormant-to-SWD and the rest of the acceptance matrix in
   [`docs/dev/swd-cmsis-dap-investigation.md`](../../dev/swd-cmsis-dap-investigation.md).
 
@@ -204,6 +211,7 @@ not a tested probe.
 ## Related docs
 
 - [Build and test entry points](../../dev/swd-cmsis-dap-starter.md).
+- [No-target test battery](../../dev/swd-test-battery.md).
 - [Complete build investigation and acceptance matrix](../../dev/swd-cmsis-dap-investigation.md).
 - [USB core](../../core/usb.md) and the
   [AVRISP-MKII personality](../avrisp/README.md), whose re-enumeration and

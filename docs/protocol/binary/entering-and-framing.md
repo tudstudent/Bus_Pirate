@@ -180,7 +180,7 @@ Other framing rules:
 | SPI, I2C, 1-Wire, raw wire, `PIC1`, `OCD1` | `0x00` | back to BBIO1; `BBIO1` printed |
 | `XSV1` | `0x0F` | back to BBIO1 **silently**; `0x00` ignored |
 | AVRISP-MKII (`0x08` / `0x09`) | none | startup budget (about 120 s USB / 5 s serial) or idle (about 5 s) or reset; `BBIO1` printed |
-| CMSIS-DAP (`0x0A`) | none | startup budget (120 s), provisional idle (5 min), vendor exit `[0x80, 0x00]` or reset; `BBIO1` printed |
+| CMSIS-DAP (`0x0A`) | none | startup budget (120 s), provisional idle (5 min), vendor exit `[0x80, 0x00]` or a board reset; a USB reset re-enumerates the DAP; `BBIO1` printed |
 
 `0x0F` always replies `0x01` before anything else happens.  Then:
 

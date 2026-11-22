@@ -145,5 +145,7 @@ hello is `F1 05 00 4B`: device ID `F1` (241), loader version `05 00` (5.0), `K`.
   AVRISP-MKII personality.
 - [docs/programmers/cmsis_dap/README.md](../programmers/cmsis_dap/README.md) —
   the CMSIS-DAP v2 SWD probe personality (default v4 image, entry `0x0A`).
+- [swd-test-battery.md](swd-test-battery.md) — the no-target USB, lifecycle and
+  scope battery and its recorded results.
 - [docs/protocol/jtag/xsvf.md](../protocol/jtag/xsvf.md) — the firmware XSVF
   player; the host side is `bp xsvf` in [tooling.md](tooling.md).

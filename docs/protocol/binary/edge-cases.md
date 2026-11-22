@@ -307,9 +307,10 @@ the recovery.  Entry and framing are in
   `BBIO1` is printed.
 - **Behaviour:** the startup budget is 120 seconds to the first complete
   request; after that the provisional idle budget is five minutes.  The vendor
-  command `[0x80, 0x00]` exits immediately, and a USB reset or interface
-  deconfiguration also ends it.  Empty packets extend neither window.  It is
-  accepted only from BBIO1 and only on v4.
+  command `[0x80, 0x00]` exits immediately, and an interface deconfiguration or
+  a board reset also ends it.  A USB bus reset re-enumerates the same DAP
+  identity and the personality continues.  Empty packets extend neither
+  window.  It is accepted only from BBIO1 and only on v4.
 - **Recovery:** from the returned `BBIO1`, send `0x0A` again or `0x0F` for the
   terminal.  The final idle value is a bench-test decision; see
   [the CMSIS-DAP page](../../programmers/cmsis_dap/README.md).
