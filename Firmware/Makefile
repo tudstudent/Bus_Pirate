@@ -149,7 +149,8 @@ SOURCES += \
 	programmer_cmsis_dap/cmsis_dap.c \
 	programmer_cmsis_dap/usb_cmsis_dap.c \
 	programmer_cmsis_dap/dap/dap.c \
-	programmer_cmsis_dap/dap_core.c
+	programmer_cmsis_dap/dap_core.c \
+	programmer_cmsis_dap/dap_queue.c
 endif
 
 # Object files live in a per-target directory: the v3 and v4 builds compile

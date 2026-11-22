@@ -57,7 +57,7 @@ request framing around that interface.
 | Interface | one vendor-specific interface, class `0xFF`, subclass/protocol `0` |
 | Endpoints | EP2 OUT `0x02` and EP2 IN `0x82`, bulk, 64-byte packets |
 | Power | bus powered, 100 mA requested |
-| DAP packet size | reported by the DAP core through `DAP_Info` |
+| DAP packet size | 64 bytes, reported by the DAP core through `DAP_Info` |
 
 The VID is the Bus Pirate's existing registered VID.  `0xFB01` is the assigned
 PID for this personality; the CDC image uses `0xFB00`.  No other PID is used by
@@ -72,7 +72,8 @@ this build.
   not interpret CMSIS-DAP commands.
 - The response is split into 64-byte packets.  A response whose length is an
   exact multiple of 64 ends with a ZLP; a short tail is sent as its own packet.
-- The personality accepts requests up to 512 bytes.  An oversized or
+- The personality accepts the DAP core's 64-byte request packet size and keeps
+  a 512-byte response buffer for queued/atomic command blocks.  An oversized or
   malformed request is drained through its terminator and answered with the
   single-byte CMSIS-DAP error response `0xFF`.
 - A bare ZLP with no request bytes is ignored, not dispatched.

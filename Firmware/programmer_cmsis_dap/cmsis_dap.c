@@ -21,8 +21,27 @@
 /** CMSIS-DAP response for an invalid, oversized or unstartable command. */
 #define CMSIS_DAP_RESPONSE_ERROR 0xFF
 
-static uint8_t cmsis_dap_request_buffer[CMSIS_DAP_BUFFER_SIZE];
-static uint8_t cmsis_dap_response_buffer[CMSIS_DAP_BUFFER_SIZE];
+/** Grace period for the host to reconfigure after a bus reset. */
+#define CMSIS_DAP_RECONFIG_TIMEOUT_US 2000000UL
+
+/** Driver-binding budget after a deliberate re-enumeration. */
+#define CMSIS_DAP_BIND_TIMEOUT_US 120000000UL
+
+static uint8_t cmsis_dap_request_buffer[DAP_CORE_REQUEST_MAX];
+static uint8_t cmsis_dap_response_buffer[CMSIS_DAP_RESPONSE_SIZE];
+
+/** Waits, bounded, for the host to configure the device. */
+static bool cmsis_dap_wait_configured(uint32_t timeout_us) {
+  uint32_t start = bp_timer_microseconds();
+
+  while (usb_device_state < CONFIGURED_STATE) {
+    if ((uint32_t)(bp_timer_microseconds() - start) >= timeout_us) {
+      return false;
+    }
+    bp_delay_ms(1);
+  }
+  return true;
+}
 
 void cmsis_dap_enter(void) {
   if (dap_core_init() != 0) {
@@ -38,11 +57,15 @@ void cmsis_dap_enter(void) {
     int response_length;
 
     if (usb_device_state < CONFIGURED_STATE) {
-      /* A bus reset or deconfiguration drops the endpoint setup.  Reload the
-         DAP descriptors and let the host configure them again. */
+      /* A bus reset or deconfiguration usually reconfigures by itself.
+         Reload the DAP descriptors only when the host does not return. */
+      if (cmsis_dap_wait_configured(CMSIS_DAP_RECONFIG_TIMEOUT_US)) {
+        continue;
+      }
       while (!usb_cmsis_dap_restart()) {
         bp_delay_ms(100);
       }
+      (void)cmsis_dap_wait_configured(CMSIS_DAP_BIND_TIMEOUT_US);
       continue;
     }
 
@@ -65,10 +88,13 @@ void cmsis_dap_enter(void) {
       response_length = dap_core_process(
           cmsis_dap_request_buffer, (int)request_length,
           cmsis_dap_response_buffer, (int)sizeof(cmsis_dap_response_buffer));
-      if (response_length <= 0 ||
+      if (response_length < 0 ||
           response_length > (int)sizeof(cmsis_dap_response_buffer)) {
         cmsis_dap_response_buffer[0] = CMSIS_DAP_RESPONSE_ERROR;
         response_length = 1;
+      } else if (response_length == 0) {
+        /* DAP_TransferAbort has no response; send nothing. */
+        continue;
       }
     }
 

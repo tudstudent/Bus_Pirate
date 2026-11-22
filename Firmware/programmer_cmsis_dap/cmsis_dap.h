@@ -15,12 +15,15 @@
 
 #ifdef BP_ENABLE_CMSIS_DAP_SUPPORT
 
+#include "dap_core.h"
+
 /**
- * Maximum CMSIS-DAP command or response size held by the personality.
+ * Response buffer size.
  *
- * This must be at least the DAP_Info packet size advertised by the DAP core.
+ * A request is limited to DAP_CORE_REQUEST_MAX (64 bytes), but a queued or
+ * atomic command block can produce a much larger response.
  */
-#define CMSIS_DAP_BUFFER_SIZE 512
+#define CMSIS_DAP_RESPONSE_SIZE 512
 
 /**
  * @brief Initialise and run the CMSIS-DAP personality.
@@ -33,19 +36,6 @@
  * restores the default CDC device before returning.
  */
 void cmsis_dap_enter(void);
-
-/*
- * DAP core interface.  The implementation is part of the DAP core port
- * (dap_core.c, on the core branch); this personality only supplies the USB
- * framing.
- *
- * dap_core_init() returns 0 on success.
- * dap_core_process() returns the response length in bytes, or a negative
- * value on a malformed request.
- */
-int dap_core_init(void);
-int dap_core_process(const uint8_t *req, int req_len, uint8_t *resp,
-                     int resp_max);
 
 #endif /* BP_ENABLE_CMSIS_DAP_SUPPORT */
 
