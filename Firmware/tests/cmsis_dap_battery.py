@@ -142,6 +142,10 @@ def main():
           lambda r: r[:2] == b"\x11\xff")
     check("USB12_pins_reset_high", [0x10, 0x80, 0x80, 0, 0, 0, 0],
           lambda r: r[0] == 0x10 and (r[1] & 0x80) != 0)
+    check("USB12b_pins_swdio_high", [0x10, 0x02, 0x02, 0, 0, 0, 0],
+          lambda r: r[0] == 0x10 and (r[1] & 0x02) != 0)
+    check("USB12c_pins_swdio_low", [0x10, 0x00, 0x02, 0, 0, 0, 0],
+          lambda r: r[0] == 0x10 and (r[1] & 0x02) == 0)
     check("USB13_pins_reset_low", [0x10, 0x00, 0x80, 0, 0, 0, 0],
           lambda r: r[0] == 0x10 and (r[1] & 0x80) == 0)
     check("USB14_pins_reset_high", [0x10, 0x80, 0x80, 0, 0, 0, 0],

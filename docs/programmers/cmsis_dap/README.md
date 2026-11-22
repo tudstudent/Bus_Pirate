@@ -1,19 +1,21 @@
 # CMSIS-DAP v2 SWD probe
 
-**Status: entry/exit, command surface, host discovery and idle exit
-bench-verified; SWD targets and SWO pending.**  On a v4 (final image
+**Status: entry/exit, command surface, host discovery, idle exit and wire
+sequences bench-verified; SWD targets and SWO pending.**  On a v4 (final image
 `aef50fcb`): normal CDC boot, `BBIO1`, entry `0x0A` re-enumerates as
 `04D8:FB01`, the 120 s startup timeout restores CDC and `BBIO1`, and `0x0F`
-returns to the terminal.  Over WinUSB/pyusb the full 38-test battery passes,
+returns to the terminal.  Over WinUSB/pyusb the full 40-test battery passes,
 including the vendor exit (`8000` reply, CDC restored), an exact 64-byte
 request and malformed-request rejection.  A request followed by idle exits
 after the five-minute budget (measured 295 s) and restores CDC.  The
 AVRISP-MKII `0x08` entry still enumerates `03EB:2104`.  A 1 MHz clock request
 measured **357–370 kHz** on the OWON scope; the sweep is 500 k→250 k,
 250 k→156.25 k and 100 k→71.43 k.  A full 255-bit 0xAA burst has exactly 255
-clocks, LSB-first bits and 0/3.5 V levels.  pyOCD 0.46.1 and OpenOCD 0.12.0
-both discover the probe.  SWD with a real target, SWO and the final idle value
-are pending.
+clocks, LSB-first bits and 0/3.5 V levels.  The wire sequences are captured:
+line reset 56×high, JTAG-to-SWD `0xE79E`, dormant `0xE3BC`, and TARGETSEL with
+parity.  `ResetTarget` takes 20.4 ms (10 ms low + 10 ms settle); its scope pulse
+needs CH2 moved to AUX.  pyOCD 0.46.1 and OpenOCD 0.12.0 both discover the
+probe.  SWD with a real target, SWO and the final idle value are pending.
 
 **Applies to:** Bus Pirate **v4** only (`PIC24FJ256GB106`).  The v3 has no USB
 device port; a v3 build with the feature switch stops with a compile-time
@@ -199,17 +201,19 @@ imported Free-DAP core remains BSD-3-Clause.  See
 
 ## What is still pending
 
-- The idle value: five minutes is verified mechanically (295 s) but is short
-  for a GDB session.  Recommended: 30 minutes, with the vendor exit for an
-  immediate return; no timeout is the alternative.  Record the choice.
-- SWD with a real target: IDCODE, DP/AP access, parity/ACK, flash programming.
+- nRESET electrical pulse capture: move CH2 from MOSI (pin 1) to AUX (pin 5);
+  CH1 stays on CLK (pin 2) and GND stays on pin 12.  The command and 20.4 ms
+  timing are already verified.  No XM64 is needed.
+- SWD with a real target: IDCODE, DP/AP access, parity/ACK, flash programming,
+  breakpoints, halt/resume.
+- SWO capture and multi-drop with real DPs.
+- pyOCD/OpenOCD target sessions and GDB through either host.
 - Clock calibration: the request is not the actual rate — 1 M→357 kHz,
   500 k→250 kHz, 250 k→156.25 kHz, 100 k→71.43 kHz.  Decide whether ~357 kHz
   is acceptable or optimize toward 1 MHz with target ACK/timing validation.
-- nRESET and reset-target behavior on a real target; SWO capture.
-- pyOCD/OpenOCD target sessions and GDB through either host.
-- Multi-drop, dormant-to-SWD and the rest of the acceptance matrix in
-  [`docs/dev/swd-cmsis-dap-investigation.md`](../../dev/swd-cmsis-dap-investigation.md).
+- The idle value: five minutes is verified mechanically (295 s) but is short
+  for a GDB session.  Recommended: 30 minutes, with the vendor exit for an
+  immediate return; no timeout is the alternative.  Record the choice.
 
 Until those checks are recorded, this page describes the intended interface,
 not a tested probe.

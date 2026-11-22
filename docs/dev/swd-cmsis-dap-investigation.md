@@ -259,7 +259,7 @@ Connect through OpenOCD or pyOCD; load, step, break, watch and reset.
 - Regression: normal CDC boot, AVRISP-MKII personality, host `bp` tests, docs
   links.
 
-### Bench results (2026-11-22, v4 build `8bb9c8ba`)
+### Bench results (2026-11-22, v4 final image `aef50fcb`)
 
 - **PASS:** normal CDC boot, banner and `HiZ>` prompt.
 - **PASS:** 20 × `0x00` → `BBIO1`.
@@ -275,7 +275,7 @@ Connect through OpenOCD or pyOCD; load, step, break, watch and reset.
   `Bus Pirate CMSIS-DAP`; serial `00000001`; CMSIS-DAP version `2.1.0`;
   firmware version `9.0`; capabilities `0x11`; packet count 1; packet size 64.
 - **PASS:** `DAP_Connect` SWD; `DAP_SWJ_Clock` 1 MHz accepted and 0 rejected;
-  `DAP_SWJ_Pins` nRESET high/low read-back 0x83/0x03.
+  `DAP_SWJ_Pins` nRESET high/low read-back 0x83/0x03 and SWDIO high/low.
 - **PASS:** `DAP_SWJ_Sequence`; `DAP_SWD_Sequence` line reset and TARGETSEL;
   no target returns input `0x1F` without hanging.
 - **PASS:** `DAP_Transfer` DP IDCODE and `DAP_TransferBlock` with no target
@@ -284,9 +284,8 @@ Connect through OpenOCD or pyOCD; load, step, break, watch and reset.
   `[0x7F, 2, 0x10, 0x83, 0x09, 0x00]`.
 - **PASS:** an exact 64-byte `DAP_Transfer` request is processed as one packet;
   truncated clock/WriteABORT and an oversized TransferBlock return `0xFF`.
-- **PASS with note:** `[0x80, 0x00]` restores CDC; the bench build did not
-  deliver the reply before detaching, so the host saw a pipe error.  The branch
-  now waits for the IN flush before restoring CDC; reflash to confirm.
+- **PASS:** the vendor exit `[0x80, 0x00]` returns `8000` and restores CDC on
+  the final image.
 - **PASS:** a request followed by an idle host exits after **295 s** (the
   five-minute budget) and restores CDC.  The mechanism works; the final value
   is a product decision.  Five minutes is short for a GDB session; 30 minutes
@@ -294,17 +293,31 @@ Connect through OpenOCD or pyOCD; load, step, break, watch and reset.
 - **PASS (scope, OWON VDS1022I):** a full 255-bit 0xAA burst at a 1 MHz
   request measured **357–370 kHz** (2.80 µs period, 1.60 µs high, 1.00 µs low,
   0/3.5 V levels); exactly **255 clocks**; bits LSB-first (`0101…`).  The
+  clock sweep is 500 k→250 kHz, 250 k→156.25 kHz and 100 k→71.43 kHz.  The
   1 MHz request is not reached; calibration is a target-time bug fix, not new
   architecture.
+- **PASS (scope sequences):** line reset 56 clocks with SWDIO high; JTAG-to-SWD
+  16 bits `0xE79E` LSB first (`0111100111100111`); SWD-to-dormant 16 bits
+  `0xE3BC` LSB first (`0011110111000111`); TARGETSEL 102 clocks
+  (56×1, `0x99`, 5 idle-high, `0x04740041` + parity).  The VDS1022 first
+  acquisition is discarded because it can precede the channel settings; that
+  was the earlier line-reset misdecode.
+- **PASS:** `ResetTarget` blocks **20.4 ms** per call (10 ms low + 10 ms
+  settle).  The nRESET pulse is verified at the command and timing level; the
+  electrical scope capture needs CH2 moved from MOSI to AUX.
 - **PASS with behaviour note:** `dev.reset()` re-enumerated the same DAP
   identity and the personality continued; it does not return to CDC.  The docs
   now say that a USB bus reset keeps the probe available; idle, vendor exit,
   interface deconfiguration or a board reset are the leave paths.
-- **PASS:** final image `aef50fcb` passes the full 38-test USB battery,
+  `SET_CONFIGURATION 0` cannot be sent through the Windows WinUSB backend
+  (`NotImplementedError`), so the interface-deconfiguration path is code-only
+  on this host.
+- **PASS:** final image `aef50fcb` passes the full **40-test** USB battery,
   including the vendor exit (`8000` reply, CDC restored).
 - **PASS:** OpenOCD 0.12.0 discovers the probe as `CMSIS-DAPv2` with atomic
   commands and FW 2.1.0; pyOCD 0.46.1 lists it.
-- **Pending:** SWD timing with a real target and SWO.
+- **Pending:** the nRESET scope pulse (CH2 on AUX), SWD timing with a real
+  target, multi-drop with real DPs, OpenOCD/pyOCD target sessions, GDB and SWO.
 
 ### Acceptance
 

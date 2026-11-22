@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-only
 
-"""Full 255-bit SWJ burst capture on the OWON VDS1022I (scope-only process)."""
+"""Capture an SWD wire sequence on the OWON VDS1022I (scope-only process)."""
 import os
 import sys
 import time
@@ -38,11 +38,13 @@ if dev is None:
     print("SCOPE DID NOT OPEN", flush=True)
     sys.exit(4)
 
-print("SCOPE READY", dev.serial, flush=True)
+print("SCOPE OPEN", dev.serial, flush=True)
 dev.set_timerange("1ms")
 dev.set_channel(CH1, range="10v", offset=0.2, probe="x10", coupling=DC)
 dev.set_channel(CH2, range="10v", offset=0.2, probe="x10", coupling=DC)
 dev.set_trigger(CH1, EDGE, FALL, position=0.05, level=0.5, sweep=NORMAL)
+time.sleep(1.0)
+print("SCOPE READY", dev.serial, flush=True)
 
 if os.path.exists(GO):
     os.remove(GO)
@@ -51,6 +53,10 @@ while not os.path.exists(GO) and time.time() < deadline:
     time.sleep(0.1)
 print("GO", os.path.exists(GO), flush=True)
 
+frame = dev.fetch()
+# Discard the first acquisition: the VDS1022 can return one frame captured
+# before the channel range/offset settings have settled.
+time.sleep(0.05)
 frame = dev.fetch()
 ch1 = np.asarray(list(frame.ch1.y()), dtype=float)
 ch2 = np.asarray(list(frame.ch2.y()), dtype=float)
@@ -83,6 +89,10 @@ if len(rise) and len(fall):
               (np.median(highs), np.median(lows),
                np.median(highs) / (np.median(highs) + np.median(lows))), flush=True)
 bits = "".join("1" if ch2[r] >= mid2 else "0" for r in rise)
+if ch2.max() - ch2.min() < 0.6 and ch2.mean() > 1.5:
+    # A constant-high sequence (for example a line reset) has no edges to
+    # threshold; every sampled clock sees the same high level.
+    bits = "1" * len(rise)
 print("bits", bits[:64], flush=True)
 print("bits_len", len(bits), "starts_0101", bits.startswith("0101"), flush=True)
 np.savez(OUT, ch1=ch1, ch2=ch2, rate=rate)
@@ -96,7 +106,7 @@ try:
     ax[0].plot(t, ch1, lw=1); ax[0].set_ylabel("SWCLK (V)"); ax[0].grid(True)
     ax[1].plot(t, ch2, lw=1); ax[1].set_ylabel("SWDIO (V)")
     ax[1].set_xlabel("time (us)"); ax[1].grid(True)
-    ax[0].set_title("BP v4 CMSIS-DAP 255-bit 0xAA sequence, full burst")
+    ax[0].set_title("BP v4 CMSIS-DAP SWD capture")
     fig.tight_layout()
     fig.savefig(PNG, dpi=130)
     print("PLOT", PNG, flush=True)
