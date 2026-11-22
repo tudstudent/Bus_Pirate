@@ -1,15 +1,16 @@
 # CMSIS-DAP v2 SWD probe
 
-**Status: entry/exit and command surface bench-verified; SWD targets and SWO
-pending.**  On a v4 (bench build `8bb9c8ba`): normal CDC boot, `BBIO1`, entry
-`0x0A` re-enumerates as `04D8:FB01`, the 120 s startup timeout restores CDC and
-`BBIO1`, and `0x0F` returns to the terminal.  Over WinUSB/pyusb the interface
-string, `DAP_Info`, Connect, clock, SWJ pins, SWJ/SWD sequences, no-target
-Transfer/Block, Execute/Queue, an exact 64-byte request and malformed-request
-rejection were exercised.  The AVRISP-MKII `0x08` entry still enumerates
-`03EB:2104`.  SWD with a real target, SWO and the final idle policy are pending.
-The vendor exit restores CDC; its reply-flush fix is in the branch but not in
-the bench build.
+**Status: entry/exit, command surface and idle exit bench-verified; SWD
+targets and SWO pending.**  On a v4 (bench build `8bb9c8ba`): normal CDC boot,
+`BBIO1`, entry `0x0A` re-enumerates as `04D8:FB01`, the 120 s startup timeout
+restores CDC and `BBIO1`, and `0x0F` returns to the terminal.  Over
+WinUSB/pyusb the interface string, `DAP_Info`, Connect, clock, SWJ pins,
+SWJ/SWD sequences, no-target Transfer/Block, Execute/Queue, an exact 64-byte
+request and malformed-request rejection were exercised.  A request followed by
+idle exits after the five-minute budget (measured 295 s) and restores CDC.  The
+AVRISP-MKII `0x08` entry still enumerates `03EB:2104`.  SWD with a real target,
+SWO and the final idle value are pending.  The vendor exit restores CDC; its
+reply-flush fix is in the branch but not in the bench build.
 
 **Applies to:** Bus Pirate **v4** only (`PIC24FJ256GB106`).  The v3 has no USB
 device port; a v3 build with the feature switch stops with a compile-time
@@ -173,10 +174,9 @@ CMSIS-DAP probe is attached.  The pyOCD path is not yet verified on hardware.
 
 ## What is still pending
 
-- The idle exit: the 120 s startup timeout is verified; run a GDB session idle
-  at 1, 5 and 30 minutes and choose the five-minute provisional value, a longer
-  value, no timeout, or vendor-exit only.  Record the decision in the
-  investigation's test list.
+- The idle value: five minutes is verified mechanically (295 s) but is short
+  for a GDB session.  Recommended: 30 minutes, with the vendor exit for an
+  immediate return; no timeout is the alternative.  Record the choice.
 - The vendor-exit reply flush: the branch waits for the IN packet to be read
   before restoring CDC; confirm after reflash.
 - SWD with a real target: IDCODE, DP/AP access, parity/ACK, flash programming.

@@ -276,8 +276,11 @@ Connect through OpenOCD or pyOCD; load, step, break, watch and reset.
 - **PASS with note:** `[0x80, 0x00]` restores CDC; the bench build did not
   deliver the reply before detaching, so the host saw a pipe error.  The branch
   now waits for the IN flush before restoring CDC; reflash to confirm.
-- **Pending:** the idle-exit duration (watcher running), SWD timing with a real
-  target, and SWO.
+- **PASS:** a request followed by an idle host exits after **295 s** (the
+  five-minute budget) and restores CDC.  The mechanism works; the final value
+  is a product decision.  Five minutes is short for a GDB session; 30 minutes
+  is the recommended compromise, with the vendor exit for immediate return.
+- **Pending:** SWD timing with a real target and SWO.
 
 ### Acceptance
 

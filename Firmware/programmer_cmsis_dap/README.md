@@ -152,8 +152,8 @@ not part of the personality.
   Free-DAP core; standard 64/136/224-bit sequences are unaffected.
 - `DAP_TransferAbort` is accepted without a reply but cannot preempt the
   synchronous transfer already executing.
-- The five-minute idle exit is provisional; the bench test decides between a
-  longer value, no timeout, or vendor-exit only.
+- The five-minute idle exit works (measured 295 s); the final idle value is a
+  product decision: 30 minutes recommended for GDB, or no timeout.
 - Any hardware timing, signal-integrity or real-target validation.
 - OpenOCD/pyOCD/GDB sessions, multi-drop hardware validation and regression of
   the default image and AVRISP-MKII build on hardware.
