@@ -300,6 +300,10 @@ Connect through OpenOCD or pyOCD; load, step, break, watch and reset.
   identity and the personality continued; it does not return to CDC.  The docs
   now say that a USB bus reset keeps the probe available; idle, vendor exit,
   interface deconfiguration or a board reset are the leave paths.
+- **PASS:** final image `aef50fcb` passes the full 38-test USB battery,
+  including the vendor exit (`8000` reply, CDC restored).
+- **PASS:** OpenOCD 0.12.0 discovers the probe as `CMSIS-DAPv2` with atomic
+  commands and FW 2.1.0; pyOCD 0.46.1 lists it.
 - **Pending:** SWD timing with a real target and SWO.
 
 ### Acceptance

@@ -4,9 +4,9 @@
 target; scope timing is partly measured.  Target-dependent tests are listed at
 the end and cannot run until an ARM Cortex-M target is available.
 
-Bench: Bus Pirate v4, bench image `8bb9c8ba` (WinUSB bound), OWON VDS1022I,
-no target.  The branch adds the vendor-exit IN flush and the license split;
-those are not in the bench image.
+Bench: Bus Pirate v4, final image `aef50fcb` (WinUSB bound), OWON VDS1022I,
+no target.  The clock sweep was measured on `8bb9c8ba`; the timing code is
+unchanged.
 
 ## Setup
 
@@ -24,7 +24,7 @@ python Firmware/tests/cmsis_dap_battery.py --enter \
   --libusb-dir <libusb-1.0.dll directory> --json <report.json>
 ```
 
-Result on `8bb9c8ba`: **37 passed, 0 failed**.
+Result on `aef50fcb`: **38 passed, 0 failed** (including the vendor exit).
 
 | ID | Test | Result |
 |---|---|---|
@@ -38,7 +38,7 @@ Result on `8bb9c8ba`: **37 passed, 0 failed**.
 | USB28–29 | Exact 64-byte request, bare ZLP ignored | PASS |
 | USB30–33 | Truncated clock/WriteABORT, oversized block, unknown command → `0xFF` | PASS |
 | USB35–36 | TransferAbort no reply then Info, Disconnect | PASS |
-| USB37 | Vendor exit `[0x80,0x00]` reply | not run in the battery; see lifecycle |
+| USB37 | Vendor exit `[0x80,0x00]` reply | PASS — `8000` returned, CDC restored |
 
 ## Lifecycle
 
@@ -49,7 +49,7 @@ Result on `8bb9c8ba`: **37 passed, 0 failed**.
 | 120 s startup timeout → CDC + `BBIO1` + `0x0F` terminal | PASS |
 | Idle after a request: 295 s → CDC | PASS |
 | AVRISP-MKII `0x08` → `03EB:2104`, 120 s → CDC | PASS |
-| Vendor exit → CDC | PASS; on the bench image the reply is not delivered (pipe error). The branch waits for the IN flush; confirm after reflash |
+| Vendor exit → CDC | PASS — final image delivers the `8000` reply and restores CDC |
 | USB bus reset (`dev.reset()`) | Device reset OK; **re-enumerated as `04D8:FB01` and continued as DAP** — it does not return to CDC |
 | Interface deconfiguration | not yet tested |
 
@@ -62,7 +62,7 @@ exit or a board reset to leave.
 | Host | Result |
 |---|---|
 | pyOCD 0.46.1 `pyocd list` | PASS — `Dangerous Prototypes Bus Pirate v4 CMSIS-DAP`, UID `00000001` |
-| OpenOCD `interface/cmsis-dap.cfg`, `cmsis-dap backend usb_bulk` | pending install |
+| OpenOCD 0.12.0 `interface/cmsis-dap.cfg` | PASS — `CMSIS-DAPv2`, atomic commands, FW 2.1.0, interface ready (no-target warning only) |
 | WinUSB binding | PASS |
 
 ## Scope timing
@@ -89,9 +89,7 @@ For a first target, request 1 MHz for ~357 kHz or 500 kHz for ~250 kHz.
 
 ## Pending and target-dependent
 
-- Reflash the branch image and confirm the vendor-exit reply flush.
 - Complete the sequence/nRESET scope captures.
-- OpenOCD discovery.
 - Target tests: IDCODE, DP/AP access, ACK/WAIT/FAULT, parity, flash
   erase/program/verify, breakpoints, halt/resume, multi-drop with real DPs,
   SWO, OpenOCD/pyOCD/GDB sessions.

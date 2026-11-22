@@ -1,20 +1,19 @@
 # CMSIS-DAP v2 SWD probe
 
-**Status: entry/exit, command surface and idle exit bench-verified; SWD
-targets and SWO pending.**  On a v4 (bench build `8bb9c8ba`): normal CDC boot,
-`BBIO1`, entry `0x0A` re-enumerates as `04D8:FB01`, the 120 s startup timeout
-restores CDC and `BBIO1`, and `0x0F` returns to the terminal.  Over
-WinUSB/pyusb the interface string, `DAP_Info`, Connect, clock, SWJ pins,
-SWJ/SWD sequences, no-target Transfer/Block, Execute/Queue, an exact 64-byte
-request and malformed-request rejection were exercised.  A request followed by
-idle exits after the five-minute budget (measured 295 s) and restores CDC.  The
+**Status: entry/exit, command surface, host discovery and idle exit
+bench-verified; SWD targets and SWO pending.**  On a v4 (final image
+`aef50fcb`): normal CDC boot, `BBIO1`, entry `0x0A` re-enumerates as
+`04D8:FB01`, the 120 s startup timeout restores CDC and `BBIO1`, and `0x0F`
+returns to the terminal.  Over WinUSB/pyusb the full 38-test battery passes,
+including the vendor exit (`8000` reply, CDC restored), an exact 64-byte
+request and malformed-request rejection.  A request followed by idle exits
+after the five-minute budget (measured 295 s) and restores CDC.  The
 AVRISP-MKII `0x08` entry still enumerates `03EB:2104`.  A 1 MHz clock request
 measured **357–370 kHz** on the OWON scope; the sweep is 500 k→250 k,
 250 k→156.25 k and 100 k→71.43 k.  A full 255-bit 0xAA burst has exactly 255
-clocks, LSB-first bits and 0/3.5 V levels.  pyOCD 0.46.1 lists the
-probe.  SWD with a real target, SWO, OpenOCD discovery and the final idle value
-are pending.  The vendor exit restores CDC; its reply-flush fix is in the
-branch but not in the bench build.
+clocks, LSB-first bits and 0/3.5 V levels.  pyOCD 0.46.1 and OpenOCD 0.12.0
+both discover the probe.  SWD with a real target, SWO and the final idle value
+are pending.
 
 **Applies to:** Bus Pirate **v4** only (`PIC24FJ256GB106`).  The v3 has no USB
 device port; a v3 build with the feature switch stops with a compile-time
@@ -142,22 +141,32 @@ wiring table.
 
 ## OpenOCD
 
-OpenOCD 0.12 or later is required for CMSIS-DAP v2 USB bulk support.  Select
-the bulk backend explicitly so a CMSIS-DAP v1 HID probe cannot be chosen by
-mistake:
+OpenOCD 0.12.0 auto-detects the CMSIS-DAPv2 bulk interface; no backend
+override is needed.  The `cmsis-dap backend usb_bulk` command is only in newer
+OpenOCD versions, so it is not used in the 0.12 command below:
 
 ```
 openocd -f interface/cmsis-dap.cfg \
-  -c "cmsis-dap backend usb_bulk" \
   -c "transport select swd" \
-  -c "adapter speed 500" \
+  -c "adapter speed 1000" \
   -f target/stm32f1x.cfg
 ```
 
-Start at 500 kHz.  `adapter speed` maps to the DAP core's clock delay; do not
-raise it until the SWCLK pulse widths have been measured on the board.
-`cmsis-dap backend auto` also works once the v2 identity is present, but the
-explicit `usb_bulk` setting is the supported path for this image.
+Start with `adapter speed 1000` (about 357 kHz measured) or `500` (about
+250 kHz).  The requested `adapter speed` is not the actual SWCLK rate; see the
+clock sweep in [the test battery](../../dev/swd-test-battery.md).
+
+The discovery-only command is:
+
+```
+openocd -f interface/cmsis-dap.cfg -c "transport select swd" \
+  -c "adapter speed 1000" -c "init" -c "shutdown"
+```
+
+It reports `Using CMSIS-DAPv2`, `Atomic commands supported`, `FW Version =
+2.1.0`, serial `00000001` and `Interface ready`; the no-target warning is
+expected.  Do not raise the speed until the SWCLK pulse widths are measured on
+the board.
 
 ## pyOCD
 
@@ -193,16 +202,12 @@ imported Free-DAP core remains BSD-3-Clause.  See
 - The idle value: five minutes is verified mechanically (295 s) but is short
   for a GDB session.  Recommended: 30 minutes, with the vendor exit for an
   immediate return; no timeout is the alternative.  Record the choice.
-- The vendor-exit reply flush: the branch waits for the IN packet to be read
-  before restoring CDC; confirm after reflash.
 - SWD with a real target: IDCODE, DP/AP access, parity/ACK, flash programming.
 - Clock calibration: the request is not the actual rate — 1 M→357 kHz,
   500 k→250 kHz, 250 k→156.25 kHz, 100 k→71.43 kHz.  Decide whether ~357 kHz
   is acceptable or optimize toward 1 MHz with target ACK/timing validation.
-- nRESET and reset-target behavior on a real target.
-- SWCLK timing at 500 kHz and above; no rate is verified.
-- nRESET behaviour and SWO capture.
-- OpenOCD discovery; pyOCD target sessions and GDB through either host.
+- nRESET and reset-target behavior on a real target; SWO capture.
+- pyOCD/OpenOCD target sessions and GDB through either host.
 - Multi-drop, dormant-to-SWD and the rest of the acceptance matrix in
   [`docs/dev/swd-cmsis-dap-investigation.md`](../../dev/swd-cmsis-dap-investigation.md).
 

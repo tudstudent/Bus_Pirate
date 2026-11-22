@@ -2,10 +2,9 @@
 
 **Status:** SWD core and USB bulk personality implemented as a runtime
 personality in the default v4 image; the core passes its host-native
-simulation.  The `BBIO1` `0x0A` entry, 120 s startup timeout, CDC restore,
-`0x0F` terminal return and the DAP command surface over WinUSB/pyusb are
-bench-verified on a v4 (bench build `8bb9c8ba`).  SWD with a real target, SWO
-and the final idle policy are pending.
+simulation.  The final image `aef50fcb` passes the 38-test no-target battery,
+including the vendor exit, and both pyOCD and OpenOCD discover it.  SWD with a
+real target, SWO and the final idle policy are pending.
 
 This directory contains the native CMSIS-DAP v2 personality for the Bus Pirate
 v4.  It is not a separate image: like AVRISP-MKII, it is entered from the
