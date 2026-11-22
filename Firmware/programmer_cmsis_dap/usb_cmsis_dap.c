@@ -122,14 +122,6 @@ volatile bool cmsis_dap_usb_personality_active;
 
 extern volatile uint8_t usb_device_state;
 
-void usb_cmsis_dap_initialize(void) {
-  cmsis_dap_usb_personality_active = true;
-  cmsis_dap_ep_out = NULL;
-  cmsis_dap_ep_in = NULL;
-  usb_init(cmsis_dap_device_descriptor, cmsis_dap_config_descriptor,
-           cmsis_dap_string_descriptors, CMSIS_DAP_NUM_STRINGS);
-}
-
 void usb_cmsis_dap_configure_endpoints(void) {
   usb_unset_in_handler(1);
   usb_unset_out_handler(1);
@@ -166,26 +158,6 @@ static void usb_cmsis_dap_release_packet(void) {
 
   cmsis_dap_ep_out_owned = false;
   cmsis_dap_ep_out_length = 0;
-}
-
-/** Waits for the next OUT packet while the link stays configured. */
-static bool usb_cmsis_dap_wait_packet(void) {
-  if (usb_device_state < CONFIGURED_STATE) {
-    return false;
-  }
-  while (cmsis_dap_ep_out->BDSTAT & UOWN) {
-    if (usb_device_state < CONFIGURED_STATE) {
-      return false;
-    }
-  }
-
-  if (usb_device_state < CONFIGURED_STATE) {
-    return false;
-  }
-
-  cmsis_dap_ep_out_owned = true;
-  cmsis_dap_ep_out_length = cmsis_dap_ep_out->BDCNT;
-  return true;
 }
 
 /** Waits for the IN endpoint, bounded so a lost host cannot wedge mode. */
@@ -231,12 +203,25 @@ bool usb_cmsis_dap_send_response(const uint8_t *buffer, uint16_t length) {
   return usb_cmsis_dap_send_packet(buffer, length);
 }
 
+bool usb_cmsis_dap_request_pending(void) {
+  if (usb_device_state < CONFIGURED_STATE || cmsis_dap_ep_out == NULL) {
+    return false;
+  }
+  if (cmsis_dap_ep_out->BDSTAT & UOWN) {
+    return false;
+  }
+
+  cmsis_dap_ep_out_owned = true;
+  cmsis_dap_ep_out_length = cmsis_dap_ep_out->BDCNT;
+  return true;
+}
+
 usb_cmsis_dap_read_result_t usb_cmsis_dap_read_request(
     uint8_t *buffer, uint16_t capacity, uint16_t *length) {
   uint16_t packet_length;
 
   *length = 0;
-  if (!usb_cmsis_dap_wait_packet()) {
+  if (!cmsis_dap_ep_out_owned || usb_device_state < CONFIGURED_STATE) {
     return USB_CMSIS_DAP_READ_LINK_LOST;
   }
 
@@ -277,7 +262,7 @@ static bool usb_cmsis_dap_attach(void) {
   return true;
 }
 
-bool usb_cmsis_dap_restart(void) {
+bool usb_cmsis_dap_switch_to_dap(void) {
   usb_cmsis_dap_detach();
   cmsis_dap_usb_personality_active = true;
   cmsis_dap_ep_out = NULL;

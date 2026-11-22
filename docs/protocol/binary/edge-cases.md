@@ -299,11 +299,26 @@ the recovery.  Entry and framing are in
   `0x0F` for the terminal.  See
   [the AVRISP-MKII entry page](../../programmers/avrisp/entry.md).
 
+## CMSIS-DAP mode ends by itself
+
+- **Trigger:** entering the CMSIS-DAP personality (`0x0A`) and then leaving the
+  host idle, or sending the vendor exit command.
+- **Symptom:** the vendor-class device disappears, the CDC port re-appears and
+  `BBIO1` is printed.
+- **Behaviour:** the startup budget is 120 seconds to the first complete
+  request; after that the provisional idle budget is five minutes.  The vendor
+  command `[0x80, 0x00]` exits immediately, and a USB reset or interface
+  deconfiguration also ends it.  Empty packets extend neither window.  It is
+  accepted only from BBIO1 and only on v4.
+- **Recovery:** from the returned `BBIO1`, send `0x0A` again or `0x0F` for the
+  terminal.  The final idle value is a bench-test decision; see
+  [the CMSIS-DAP page](../../programmers/cmsis_dap/README.md).
+
 ## A command is refused on v3
 
 - **Trigger:** sending an entry or group that the v3 build does not include
-  (`0x08`/`0x09` AVRISP-MKII, `0x18` XSVF, or the `0x5x` pull-up feed **inside
-  a sub-protocol**).
+  (`0x08`/`0x09` AVRISP-MKII, `0x0A` CMSIS-DAP, `0x18` XSVF, or the `0x5x`
+  pull-up feed **inside a sub-protocol**).
 - **Symptom:** a single `0x00` failure byte instead of the expected identifier
   or reply; for the AVRISP entries the `0x00` is followed by `BBIO1`; for XSVF
   the layer simply stays in BBIO1.

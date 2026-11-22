@@ -232,14 +232,16 @@ returns to configured.  When the host is configured but not reading, the IN
 path waits for BD ownership to return (lossless backpressure); there is no
 timeout that drops data.
 
-## AVRISP-MKII personality hook
+## Programmer personality hooks
 
-`user_configured_init()` checks `avrisp_usb_personality_active` before the CDC
-setup.  When the AVRISP personality owns the device, it delegates endpoint
-setup to `avrisp_usb_configure_endpoints()` and returns; the personality then
-uses EP2 directly.  This is the only place `core_usb` calls into
-`programmer_avrisp/`; the personality itself is documented in
-`docs/programmers/avrisp/README.md`.
+`user_configured_init()` checks `avrisp_usb_personality_active` and then
+`cmsis_dap_usb_personality_active` before the CDC setup.  When either
+personality owns the device, it delegates endpoint setup to that personality's
+`*_configure_endpoints()` function and returns; the personality then uses EP2
+directly.  These are the only places `core_usb` calls into `programmer_avrisp/`
+and `programmer_cmsis_dap/`; the personalities themselves are documented in
+`docs/programmers/avrisp/README.md` and
+`docs/programmers/cmsis_dap/README.md`.
 
 ## Failure modes and edge cases
 
@@ -252,7 +254,7 @@ uses EP2 directly.  This is the only place `core_usb` calls into
 | Malformed line coding | request stalls; stored coding unchanged | the seven-byte payload is validated before it replaces the stored value | resend a valid payload |
 | Invalid OUT count or ZLP | no application byte | recycled silently | none |
 | Suspended bus | no traffic | `usb_suspend()` is a no-op; the stack clears the idle flag and continues | resume the host |
-| Startup held in SE0 | `usb_start()` never returns | waits indefinitely for the bus to leave SE0; the AVRISP personality uses a bounded attach | fix the D+/D- connection or host port |
+| Startup held in SE0 | `usb_start()` never returns | waits indefinitely for the bus to leave SE0; the AVRISP and CMSIS-DAP personalities use a bounded attach | fix the D+/D- connection or host port |
 | Endpoint 1 | a host waiting for a CDC notification waits forever | EP1 has a zero-length BD and no notification is queued | use the EP2 data path; do not wait on notifications |
 
 `WakeupUsb` exists in the register layer but the live path never calls it.

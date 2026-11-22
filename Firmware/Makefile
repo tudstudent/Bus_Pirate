@@ -14,12 +14,8 @@
 #
 # Usage:
 #     make BP_VERSION=V4                # build bpv4.hex
-#     make BP_VERSION=V4 CMSIS_DAP=1    # build bpv4-cmsis-dap.hex
 #     make BP_VERSION=V3                # build bpv3.hex
 #     make BP_VERSION=V4 clean          # remove build products
-#
-# CMSIS_DAP=1 selects the opt-in CMSIS-DAP v2 SWD probe personality.  It is
-# v4-only; a v3 build with the same flag stops in configuration.h.
 #
 # Requires the Microchip XC16 compiler to be on PATH, or its location given
 # explicitly:
@@ -30,7 +26,6 @@
 # -----------------------------------------------------------------------------
 
 BP_VERSION ?= V4
-CMSIS_DAP  ?= 0
 
 ifeq ($(BP_VERSION),V4)
 MACHINE  := 24FJ256GB106
@@ -46,15 +41,6 @@ endif
 
 ifeq ($(TARGET),)
 $(error BP_VERSION must be V3 or V4 (got '$(BP_VERSION)'))
-endif
-
-# The CMSIS-DAP personality is a distinct artifact so it never replaces the
-# default v4 image.  A v3 build keeps the bpv3 name and fails in
-# configuration.h with the v4-only guard.
-ifeq ($(CMSIS_DAP),1)
-ifeq ($(BP_VERSION),V4)
-TARGET := bpv4-cmsis-dap
-endif
 endif
 
 # -----------------------------------------------------------------------------
@@ -137,20 +123,16 @@ SOURCES += \
 	core_usb/cdc.c \
 	core_usb/usb_stack.c \
 	core_eeprom/onboard_eeprom.c \
-	core_messages/messages_v4.s
+	core_messages/messages_v4.s \
+	programmer_cmsis_dap/cmsis_dap.c \
+	programmer_cmsis_dap/usb_cmsis_dap.c \
+	programmer_cmsis_dap/dap/dap_build.c \
+	programmer_cmsis_dap/dap_core.c \
+	programmer_cmsis_dap/dap_queue.c
 else
 SOURCES += \
 	core_messages/messages_v3.s \
 	tool_openocd/openocd_asm.s
-endif
-
-ifeq ($(CMSIS_DAP),1)
-SOURCES += \
-	programmer_cmsis_dap/cmsis_dap.c \
-	programmer_cmsis_dap/usb_cmsis_dap.c \
-	programmer_cmsis_dap/dap/dap.c \
-	programmer_cmsis_dap/dap_core.c \
-	programmer_cmsis_dap/dap_queue.c
 endif
 
 # Object files live in a per-target directory: the v3 and v4 builds compile
@@ -183,15 +165,12 @@ CFLAGS := \
 	-Icapability_hd44780 -Itool_basic -Iprotocol_sump -Icapability_aux \
 	-Iprotocol_i2c -Iprotocol_spi -Iprotocol_uart -Iprotocol_wire \
 	-Iprotocol_jtag -Itool_openocd -Itool_xsvf -Iprogrammer_pic \
-	-Iprogrammer_avrisp -Icapability_adc -Icapability_smps \
+	-Iprogrammer_avrisp -Iprogrammer_cmsis_dap -Icapability_adc \
+	-Icapability_smps \
 	-Icapability_selftest -Iprotocol_binary -Iprotocol_keyboard -Iprotocol_dio \
 	-Wall \
 	-MMD -MP \
 	-DVERSION=$(VERSION)
-
-ifeq ($(CMSIS_DAP),1)
-CFLAGS += -DBP_ENABLE_CMSIS_DAP_SUPPORT -Iprogrammer_cmsis_dap
-endif
 
 # The MPLAB X project requests the small scalar model, which is also the
 # compiler default on this target; requesting it explicitly keeps the build

@@ -27,6 +27,7 @@ for name in ("dap_core.c", "dap_core.h", "dap_internal.h", "dap_queue.c",
              "dap_queue.h"):
     shutil.copyfile(PROGRAMMER / name, OUT / name)
 shutil.copyfile(TESTS / "cmsis_dap_mock_config.h", OUT / "dap_config.h")
+shutil.copyfile(TESTS / "cmsis_dap_test_base.h", OUT / "base.h")
 for name in ("cmsis_dap_sim.c", "cmsis_dap_sim.h", "cmsis_dap_test.c"):
     shutil.copyfile(TESTS / name, OUT / name)
 

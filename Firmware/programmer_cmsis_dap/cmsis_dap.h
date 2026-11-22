@@ -1,11 +1,13 @@
 /**
  * @file cmsis_dap.h
  *
- * @brief CMSIS-DAP v2 personality - entry point and request framing.
+ * @brief CMSIS-DAP v2 personality entry and request framing.
  *
  * The USB transport is owned by usb_cmsis_dap.c.  This layer accumulates one
- * complete CMSIS-DAP request from bulk packets, hands it to the DAP core and
- * sends the complete response back through the same endpoint pair.
+ * complete CMSIS-DAP request from a bulk packet, hands it to the DAP core and
+ * sends the complete response back through the same endpoint pair.  The
+ * personality is entered from the binary bitbang layer like AVRISP-MKII; it is
+ * not a separate firmware image.
  */
 
 #ifndef BP_CMSIS_DAP_H
@@ -27,14 +29,13 @@
 #define CMSIS_DAP_RESPONSE_SIZE 64
 
 /**
- * @brief Initialise and run the CMSIS-DAP personality.
+ * @brief Enter and run the CMSIS-DAP personality.
  *
- * This is the dedicated-probe entry point: it initialises the DAP core and
- * services USB bulk requests until the core cannot start.  A host USB reset or
- * deconfiguration is recovered by re-enumerating the same DAP identity.
- *
- * If the DAP core reports a start failure, the function releases the board and
- * restores the default CDC device before returning.
+ * Called from binary_io.c after the BBIO1 entry byte 0x0A.  Switches the USB
+ * link from CDC to the CMSIS-DAP bulk descriptors, initialises the DAP core
+ * and serves requests.  The personality ends on a USB reset/deconfiguration,
+ * the startup or idle budget, or the vendor exit command; it releases the SWD
+ * pins, restores CDC and returns to the binary layer, which prints BBIO1.
  */
 void cmsis_dap_enter(void);
 

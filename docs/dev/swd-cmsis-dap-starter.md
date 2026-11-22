@@ -1,10 +1,11 @@
 # CMSIS-DAP v2 / SWD — starter branch
 
-**Status:** core and USB personality implemented. This branch contains the
-design base, the complete build investigation, the v4 Free-DAP configuration,
-the two-function DAP wrapper, the v2.1 atomic-command layer, the host-native
-conformance harness and the v4 USB bulk personality with its opt-in build.
-Hardware validation is pending.
+**Status:** core and USB personality implemented as a runtime personality in
+the default v4 image. This branch contains the design base, the complete build
+investigation, the v4 Free-DAP configuration, the two-function DAP wrapper, the
+v2.1 atomic-command layer, the host-native conformance harness and the v4 USB
+bulk personality. The personality is entered from `BBIO1` with byte `0x0A` and
+restores CDC when it ends. Hardware validation is pending.
 
 This is the SWD sibling of the AVRISP-MKII personality: the v4 enumerates as a
 standard CMSIS-DAP v2 probe over USB bulk, and OpenOCD/pyOCD/GDB use it
@@ -51,26 +52,28 @@ CMSIS-DAP v2 protocol  (the contract)
   clock scaling, atomic-command and USB framing.
 - `Firmware/tests/test_cmsis_dap.py` — host-native core conformance tests with
   a simulated SWD target.
-- `docs/programmers/cmsis_dap/README.md` — build, wiring and host setup.
-- The build flag is `CMSIS_DAP=1`; the default v4 image is unchanged, and no
-  hardware validation has been performed.
+- `docs/programmers/cmsis_dap/README.md` — entry/exit, wiring and host setup.
+- Entry is `BBIO1` byte `0x0A`; the default v4 image includes the personality
+  and the normal CDC image is unchanged. There is no separate build.
 
 ## Next steps
 
-1. Measure SWCLK/SWDIO timing and the real clock ceiling on the v4.
-2. Validate the final USB descriptors and one-packet EP2 request/response
+1. Validate the `0x0A` entry, 120 s startup budget, CDC restore and `BBIO1`
+   return path on the bench.
+2. Determine the idle exit with a GDB session idle at 1, 5 and 30 minutes;
+   choose five minutes, a longer value, no timeout, or vendor-exit only.
+3. Measure SWCLK/SWDIO timing and the real clock ceiling on the v4.
+4. Validate the final USB descriptors and one-packet EP2 request/response
    framing.
-3. Run OpenOCD and pyOCD against the RP2040 multi-drop target and the STM32
+5. Run OpenOCD and pyOCD against the RP2040 multi-drop target and the STM32
    single-drop targets.
-4. Add and validate the SWO trace layer.
-5. Work through the investigation's complete acceptance matrix.
+6. Add and validate the SWO trace layer.
+7. Work through the investigation's complete acceptance matrix.
 
 ## Build and test entry points
 
-- Default image: `make -C Firmware BP_VERSION=V4`.
-- CMSIS-DAP variant: `make -C Firmware BP_VERSION=V4 CMSIS_DAP=1`
-  (`bpv4-cmsis-dap.hex`); the default image and the AVRISP-MKII build remain
-  separate.
+- Default image: `make -C Firmware BP_VERSION=V4` (includes the personality).
+- There is no separate CMSIS-DAP build; the v3 does not include it.
 - Native tests: `python Firmware/tests/test_cmsis_dap.py`; the host
   validation commands are in the investigation.
 

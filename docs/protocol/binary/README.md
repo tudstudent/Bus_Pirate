@@ -39,13 +39,15 @@ This README is a map, not the manual; the details live in the files below.
 - `0x00` re-prints `BBIO1` without resetting anything. `0x0F` replies `0x01`
   and returns to the terminal through a reset.
 - Entry bytes: `0x01` SPI, `0x02` I2C, `0x04` 1-Wire, `0x05` raw wire,
-  `0x06` OpenOCD, `0x07` PIC, `0x08`/`0x09` AVRISP-MKII (v4), `0x18` XSVF
-  (v4).  `0x03` is **refused** with `0x00` and stays in `BBIO1`; the `ART1`
-  UART sub-protocol was removed.  Every remaining entry prints an identifier
-  except `0x08`/`0x09`, which have none and return to `BBIO1` after the
-  startup budget (about **120 s** from attach to the first complete non-empty
-  request on USB, about **5 s** on serial) or after about **5 s** of idle once
-  a complete non-empty request has arrived.  Identifiers and owners are in
+  `0x06` OpenOCD, `0x07` PIC, `0x08`/`0x09` AVRISP-MKII (v4), `0x0A`
+  CMSIS-DAP (v4), `0x18` XSVF (v4).  `0x03` is **refused** with `0x00` and
+  stays in `BBIO1`; the `ART1` UART sub-protocol was removed.  Every remaining
+  entry prints an identifier except `0x08`/`0x09`/`0x0A`, which have none and
+  return to `BBIO1` after the startup budget (about **120 s** from attach to
+  the first complete non-empty request on USB, about **5 s** on serial) or
+  after about **5 s** of idle once a complete non-empty request has arrived;
+  CMSIS-DAP uses the same 120 s startup and a provisional **5 min** idle.
+  Identifiers and owners are in
   [sub-protocols.md](sub-protocols.md#entry-bytes).
 - Wiring headline: **AUX, MOSI, CLK, MISO, CS and ground**, plus the **ADC**
   pin for the probe and **Vpullup** (`Vpu`) for the pull-up resistors. Entry
@@ -80,6 +82,7 @@ only where the terminal selection itself is meant.
 | SPI / I2C / 1-Wire / raw wire / OCD / PIC entries | present, unverified | present |
 | UART entry (`0x03`) | refused (`0x00`) | refused (`0x00`) |
 | AVRISP-MKII entries (`0x08`, `0x09`) | — (`0x00`, then `BBIO1`) | present |
+| CMSIS-DAP entry (`0x0A`) | — (`0x00`, then `BBIO1`) | present |
 | XSVF player (`0x18`) | — (`0x00`, stays in BBIO1) | present |
 | pull-up feed (`0x5x`, sub-protocol modes only) | — (`0x00`) | present |
 | PWM, ADC, frequency, self-test, wait | present, unverified | present |
@@ -129,6 +132,7 @@ verified on hardware.
 | JTAG (OpenOCD, XSVF) | [OCD1 and XSV1](../jtag/README.md) |
 | PIC | [PIC1](../../programmers/pic/binary.md) |
 | AVRISP-MKII | [0x08 / 0x09](../../programmers/avrisp/entry.md) |
+| CMSIS-DAP | [0x0A](../../programmers/cmsis_dap/README.md) |
 | self-test | [0x10 / 0x11](../../capabilities/selftest/binary.md) |
 | ADC | [0x14 / 0x15](../../capabilities/adc/binary.md) |
 | PWM, frequency, edge wait | [AUX capability](../../capabilities/auxiliary/README.md) |

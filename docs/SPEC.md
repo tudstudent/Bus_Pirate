@@ -94,11 +94,11 @@ XSVF player — are entered from the binary layer; see §6.
 | serial route (framed STK500v2 over CDC) | - | x | ISP only; avrdude `-c stk500v2 -P COMx` | ✓ |
 | rescue clock / AVR053 OSCCAL | - | x | calibration not verified | ✓ |
 
-### 3.1 CMSIS-DAP v2 SWD probe (opt-in v4 build)
+### 3.1 CMSIS-DAP v2 SWD probe (runtime v4 personality)
 
 | Function | v3 | v4 | Notes | Docs |
 |---|---|---|---|---|
-| USB personality (CMSIS-DAP v2 bulk / SWD) | - | x | opt-in `CMSIS_DAP=1` build; OpenOCD/pyOCD/GDB; hardware validation pending | ✓ [programmers/cmsis_dap/](programmers/cmsis_dap/README.md) |
+| USB personality (CMSIS-DAP v2 bulk / SWD) | - | x | entered from `BBIO1` with `0x0A`; default v4 image; OpenOCD/pyOCD/GDB; hardware validation pending | ✓ [programmers/cmsis_dap/](programmers/cmsis_dap/README.md) |
 | · SWD debug and flash transport | - | x | Free-DAP core; atomic 0x7F; 0x7E packet-ordered like the reference; SWO trace pending | ✓ |
 | · multi-drop / dormant-to-SWD | - | x | command path present; hardware validation pending | ✓ |
 
@@ -129,6 +129,7 @@ XSVF player — are entered from the binary layer; see §6.
 | OpenOCD JTAG (`0x06`) | x | x | client: OpenOCD | ✓ [protocol/jtag/](protocol/jtag/README.md) · [tools/openocd/](tools/openocd/README.md) |
 | XSVF (`0x18`) | - | x | — | ✓ [protocol/jtag/xsvf.md](protocol/jtag/xsvf.md) · [tools/xsvf/](tools/xsvf/README.md) |
 | AVRISP (`0x08` / `0x09`) | - | x | see §3 | ✓ [programmers/avrisp/](programmers/avrisp/README.md) |
+| CMSIS-DAP (`0x0A`) | - | x | see §3.1 | ✓ [programmers/cmsis_dap/](programmers/cmsis_dap/README.md) |
 | Self-test (`0x10` / `0x11`) | x | x | — | ✓ [capabilities/selftest/](capabilities/selftest/binary.md) |
 
 ## 7. Planned — tbi

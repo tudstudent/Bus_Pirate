@@ -79,6 +79,10 @@ $ make -C Firmware BP_VERSION=V4
                  Total "data" memory used (bytes):         0x384C  (14412) 87%
 ```
 
+The default v4 image boots CDC and contains both runtime USB personalities:
+AVRISP-MKII (`0x08`/`0x09`) and CMSIS-DAP (`0x0A`).  There is no separate
+CMSIS-DAP image or artifact.
+
 The default v3 image is much closer to the part limit: `0xF789` (63,369)
 program bytes (**99%**) and `0x11A0` (4,512) data bytes (55%). The linker also
 reports a maximum dynamic memory (stack) capacity of `0xE5A` (3,674) on v3 and
@@ -126,16 +130,17 @@ defines the PIC macro, `configuration.h` turns that into `BUSPIRATEV3` or
 | `BP_CUSTOM_FEATURE_SET` | that macro is defined | one all-features list, written for v4 |
 
 The custom block is not a menu — it is a single fixed list that enables every
-`BP_ENABLE_*` module **except AVRISP-MKII**, including HD44780 and SMPS.  It is
-only usable on v4: the SMPS module raises a compile-time error on v3, so a v3
-build with the custom block stops at the `#error` in `configuration.h`.
+`BP_ENABLE_*` module **except AVRISP-MKII and CMSIS-DAP**, including HD44780 and
+SMPS.  It is only usable on v4: the SMPS module raises a compile-time error on
+v3, so a v3 build with the custom block stops at the `#error` in
+`configuration.h`.
 
-The omission of AVRISP is deliberate in the current tree: the custom list has
-no `BP_ENABLE_AVRISP_MKII_SUPPORT`.  To include the programmer in a custom v4
-build, add that switch to the `BP_CUSTOM_FEATURE_SET` block.  The custom
-all-features build is a local experiment, not part of the image-ready default
-combined image.  See [avrisp-design-notes.md](avrisp-design-notes.md) §Build
-selection.
+The omission of AVRISP-MKII and CMSIS-DAP is deliberate in the current tree:
+the custom list has neither `BP_ENABLE_AVRISP_MKII_SUPPORT` nor
+`BP_ENABLE_CMSIS_DAP_SUPPORT`.  To include either in a custom v4 build, add its
+switch to the `BP_CUSTOM_FEATURE_SET` block.  The custom all-features build is
+a local experiment, not part of the image-ready default combined image.  See
+[avrisp-design-notes.md](avrisp-design-notes.md) §Build selection.
 
 Per-module switches and their default state:
 
@@ -156,10 +161,12 @@ Per-module switches and their default state:
 | `BP_ENABLE_SUMP_SUPPORT` | on | on |
 | `BP_ENABLE_UART_SUPPORT` | on | on |
 | `BP_ENABLE_AVRISP_MKII_SUPPORT` | not available | on |
+| `BP_ENABLE_CMSIS_DAP_SUPPORT` | not available | on |
 
 Guards that reject a wrong-board combination:
 
 - AVRISP-MKII: `#error` unless the build is v4.
+- CMSIS-DAP: `#error` unless the build is v4.
 - SMPS: `#error` on v3 — two guards exist, one in the module block and one
   after the feature-set blocks; the first one that is reached stops the build.
 - The XSVF sub-mode is enabled with JTAG on v4 only (memory); the OpenOCD

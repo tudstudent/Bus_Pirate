@@ -304,17 +304,16 @@
 /**
  * #define BP_ENABLE_CMSIS_DAP_SUPPORT
  *
- * Enables the native CMSIS-DAP v2 SWD probe personality: the v4 enumerates
- * as a vendor-class USB bulk device (VID/PID 04D8:FB01) that OpenOCD and
- * pyOCD drive with their standard CMSIS-DAP drivers.
+ * Enables the CMSIS-DAP v2 SWD probe personality on the v4.  Like
+ * AVRISP-MKII, it is entered from the binary bitbang layer (BBIO1) with byte
+ * 0x0A: the CDC device detaches, the v4 re-enumerates as a vendor-class bulk
+ * device (VID/PID 04D8:FB01) for OpenOCD and pyOCD, and the CDC device is
+ * restored when the personality ends.  The default v4 image includes it.
  *
  * @note BPv3 firmware status: NOT AVAILABLE
- * @note BPv4 default firmware status: DISABLED (opt-in build)
+ * @note BPv4 default firmware status: ENABLED
  *
- * This is a dedicated-probe image: it does not enumerate the CDC serial port
- * at boot.  Build it with CMSIS_DAP=1 (see docs/programmers/cmsis_dap/).
- * The personality shares the USB stack and endpoint 2 with the AVRISP-MKII
- * re-enumeration path; the default CDC image is unaffected.
+ * The personality is not a separate image and has no terminal mode.
  */
 
 /**
@@ -372,6 +371,7 @@
 #define BP_ENABLE_SUMP_SUPPORT
 #define BP_ENABLE_UART_SUPPORT
 #define BP_ENABLE_AVRISP_MKII_SUPPORT
+#define BP_ENABLE_CMSIS_DAP_SUPPORT
 #endif /* BUSPIRATEV4 */
 
 #ifdef BUSPIRATEV3

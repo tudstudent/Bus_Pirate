@@ -3,12 +3,16 @@
  *
  * @brief CMSIS-DAP v2 personality - entry point and request framing.
  *
+ * Entered from the binary bitbang layer with byte 0x0A, in the same way as the
+ * AVRISP-MKII personality.  The CDC device detaches, the v4 re-enumerates as a
+ * vendor-class bulk device, and the personality serves DAP requests until a
+ * USB reset/deconfiguration, the idle budget or the vendor exit command ends
+ * it.  The SWD pins are released and the CDC device is restored before this
+ * function returns to the binary layer.
+ *
  * One bulk OUT packet is one complete request (up to 64 bytes).  The request is
  * passed to the DAP core and one response packet of up to 64 bytes is sent
  * back; no ZLP terminator is used.
- *
- * CMSIS-DAP v2 is an opt-in v4 build; the default CDC image does not include
- * this file.
  */
 
 #include "base.h"
@@ -17,95 +21,113 @@
 
 #ifdef BP_ENABLE_CMSIS_DAP_SUPPORT
 
-/** CMSIS-DAP response for an invalid, oversized or unstartable command. */
+/** CMSIS-DAP error response for an invalid or oversized request. */
 #define CMSIS_DAP_RESPONSE_ERROR 0xFF
 
-/** Grace period for the host to reconfigure after a bus reset. */
-#define CMSIS_DAP_RECONFIG_TIMEOUT_US 2000000UL
+/** Time to the first complete request after attach.  Matches AVRISP-MKII. */
+#define CMSIS_DAP_STARTUP_TIMEOUT_US 120000000UL
 
-/** Driver-binding budget after a deliberate re-enumeration. */
-#define CMSIS_DAP_BIND_TIMEOUT_US 120000000UL
+/**
+ * Idle budget after the first request.  Provisional: the bench test decides
+ * whether a debug session tolerates this, a longer value, or no timeout.
+ */
+#define CMSIS_DAP_IDLE_TIMEOUT_US 300000000UL
+
+/** Poll interval while waiting for a request or a deadline. */
+#define CMSIS_DAP_POLL_DELAY_US 100U
 
 static uint8_t cmsis_dap_request_buffer[DAP_CORE_REQUEST_MAX];
 static uint8_t cmsis_dap_response_buffer[CMSIS_DAP_RESPONSE_SIZE];
 
-/** Waits, bounded, for the host to configure the device. */
-static bool cmsis_dap_wait_configured(uint32_t timeout_us) {
-  uint32_t start = bp_timer_microseconds();
+extern volatile uint8_t usb_device_state;
 
-  while (usb_device_state < CONFIGURED_STATE) {
-    if ((uint32_t)(bp_timer_microseconds() - start) >= timeout_us) {
-      return false;
-    }
-    bp_delay_ms(1);
-  }
-  return true;
+/** @return true when @p limit microseconds have elapsed since @p start. */
+static bool cmsis_dap_timed_out(uint32_t start, uint32_t limit) {
+  return (uint32_t)(bp_timer_microseconds() - start) >= limit;
 }
 
 void cmsis_dap_enter(void) {
-  if (dap_core_init() != 0) {
-    /* Leave the target released and give the host a usable CDC device. */
-    bp_reset_board_state();
+  uint32_t startup_start;
+  uint32_t idle_start = 0;
+  bool active = false;
+
+  if (!usb_cmsis_dap_switch_to_dap()) {
     usb_cmsis_dap_restore_cdc();
     return;
   }
 
-  for (;;) {
-    usb_cmsis_dap_read_result_t result;
-    uint16_t request_length;
-    int response_length;
+  if (dap_core_init() != 0) {
+    usb_cmsis_dap_restore_cdc();
+    return;
+  }
 
-    if (usb_device_state < CONFIGURED_STATE) {
-      /* A bus reset or deconfiguration usually reconfigures by itself.
-         Reload the DAP descriptors only when the host does not return. */
-      if (cmsis_dap_wait_configured(CMSIS_DAP_RECONFIG_TIMEOUT_US)) {
-        continue;
-      }
-      while (!usb_cmsis_dap_restart()) {
-        bp_delay_ms(100);
-      }
-      (void)cmsis_dap_wait_configured(CMSIS_DAP_BIND_TIMEOUT_US);
-      continue;
+  startup_start = bp_timer_microseconds();
+
+  /* Wait for the host to configure the DAP interface. */
+  while (usb_device_state < CONFIGURED_STATE) {
+    if (cmsis_dap_timed_out(startup_start, CMSIS_DAP_STARTUP_TIMEOUT_US)) {
+      dap_core_shutdown();
+      usb_cmsis_dap_restore_cdc();
+      return;
     }
+    bp_delay_ms(1);
+  }
 
-    result = usb_cmsis_dap_read_request(cmsis_dap_request_buffer,
-                                        sizeof(cmsis_dap_request_buffer),
-                                        &request_length);
-    if (result == USB_CMSIS_DAP_READ_LINK_LOST) {
-      continue;
-    }
+  while (usb_device_state >= CONFIGURED_STATE) {
+    if (usb_cmsis_dap_request_pending()) {
+      usb_cmsis_dap_read_result_t result;
+      uint16_t request_length;
+      int response_length;
 
-    if (result == USB_CMSIS_DAP_READ_OVERSIZE || request_length == 0) {
-      /* A ZLP is not a request; an oversized packet gets the invalid-command
-         reply. */
-      if (result == USB_CMSIS_DAP_READ_OK) {
-        continue;
+      result = usb_cmsis_dap_read_request(cmsis_dap_request_buffer,
+                                          sizeof(cmsis_dap_request_buffer),
+                                          &request_length);
+      if (result == USB_CMSIS_DAP_READ_LINK_LOST) {
+        break;
       }
-      cmsis_dap_response_buffer[0] = CMSIS_DAP_RESPONSE_ERROR;
-      response_length = 1;
-    } else {
-      response_length = dap_core_process(
-          cmsis_dap_request_buffer, (int)request_length,
-          cmsis_dap_response_buffer, (int)sizeof(cmsis_dap_response_buffer));
-      if (response_length < 0 ||
-          response_length > (int)sizeof(cmsis_dap_response_buffer)) {
+
+      if (result == USB_CMSIS_DAP_READ_OVERSIZE) {
         cmsis_dap_response_buffer[0] = CMSIS_DAP_RESPONSE_ERROR;
         response_length = 1;
-      } else if (response_length == 0) {
-        /* DAP_TransferAbort has no response; send nothing. */
+      } else if (request_length == 0) {
+        /* A ZLP is not a request and does not extend either budget. */
         continue;
+      } else {
+        response_length = dap_core_process(
+            cmsis_dap_request_buffer, (int)request_length,
+            cmsis_dap_response_buffer, (int)sizeof(cmsis_dap_response_buffer));
+        if (response_length < 0) {
+          cmsis_dap_response_buffer[0] = CMSIS_DAP_RESPONSE_ERROR;
+          response_length = 1;
+        }
       }
-    }
 
-    if (!usb_cmsis_dap_send_response(cmsis_dap_response_buffer,
-                                     (uint16_t)response_length)) {
-      /* Drop the stale IN packet and re-enumerate instead of letting the next
-         response arrive out of order. */
-      while (!usb_cmsis_dap_restart()) {
-        bp_delay_ms(100);
+      active = true;
+      idle_start = bp_timer_microseconds();
+
+      if (response_length > 0 &&
+          !usb_cmsis_dap_send_response(cmsis_dap_response_buffer,
+                                       (uint16_t)response_length)) {
+        break;
       }
+
+      if (dap_core_should_exit()) {
+        break;
+      }
+    } else {
+      if (!active) {
+        if (cmsis_dap_timed_out(startup_start, CMSIS_DAP_STARTUP_TIMEOUT_US)) {
+          break;
+        }
+      } else if (cmsis_dap_timed_out(idle_start, CMSIS_DAP_IDLE_TIMEOUT_US)) {
+        break;
+      }
+      bp_delay_us(CMSIS_DAP_POLL_DELAY_US);
     }
   }
+
+  dap_core_shutdown();
+  usb_cmsis_dap_restore_cdc();
 }
 
 #endif /* BP_ENABLE_CMSIS_DAP_SUPPORT */

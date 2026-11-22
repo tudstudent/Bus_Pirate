@@ -240,6 +240,8 @@ Exceptions and variations:
 - `0x08` / `0x09` (AVRISP-MKII) print no identifier and have no command loop;
   they end by the startup budget (USB), the serial entry window, or idle
   timeout, then print `BBIO1`.
+- `0x0A` (CMSIS-DAP) also prints no identifier. It ends on the idle budget, a
+  USB reset or the vendor command `[0x80, 0x00]`, then prints `BBIO1`.
 - `0x8x` is per mode: SPI and `RAW1` both use bit 3 for normal output, but their other configuration bits differ.
   Use the selected mode's page.
 

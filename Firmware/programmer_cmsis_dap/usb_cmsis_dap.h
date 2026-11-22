@@ -36,25 +36,17 @@ typedef enum {
 extern volatile bool cmsis_dap_usb_personality_active;
 
 /**
- * @brief Load the CMSIS-DAP descriptors before usb_start().
+ * @brief Detach CDC, load the CMSIS-DAP descriptors and attach.
  *
- * Marks the personality active so user_configured_init() arms endpoint 2
- * instead of the CDC endpoints.
- */
-void usb_cmsis_dap_initialize(void);
-
-/** Arm the bulk endpoint 2 pair (called from user_configured_init()). */
-void usb_cmsis_dap_configure_endpoints(void);
-
-/**
- * @brief Detach, reload the CMSIS-DAP descriptors and attach again.
- *
- * Mirrors the AVRISP-MKII re-enumeration path.  Used to recover a stalled or
- * reset link while the personality remains selected.
+ * Called from cmsis_dap_enter() after the BBIO1 entry byte 0x0A.  The matching
+ * usb_cmsis_dap_restore_cdc() returns the device to the normal CDC image.
  *
  * @return true when the bus left the SE0 reset state.
  */
-bool usb_cmsis_dap_restart(void);
+bool usb_cmsis_dap_switch_to_dap(void);
+
+/** Arm the bulk endpoint 2 pair (called from user_configured_init()). */
+void usb_cmsis_dap_configure_endpoints(void);
 
 /**
  * @brief Restore the default CDC descriptors and wait for configuration.
@@ -66,11 +58,20 @@ bool usb_cmsis_dap_restart(void);
 void usb_cmsis_dap_restore_cdc(void);
 
 /**
+ * @brief Whether a complete OUT packet is waiting.
+ *
+ * Non-blocking poll for the personality loop.  When true, call
+ * usb_cmsis_dap_read_request() once to consume the packet.
+ */
+bool usb_cmsis_dap_request_pending(void);
+
+/**
  * @brief Receive one complete request.
  *
  * One bulk OUT packet is one complete CMSIS-DAP request: a full 64-byte packet
  * is not continued.  A zero-length packet is returned with @p length set to
- * zero and is ignored by the caller.
+ * zero and is ignored by the caller.  Call usb_cmsis_dap_request_pending()
+ * first; with no packet pending this returns USB_CMSIS_DAP_READ_LINK_LOST.
  *
  * @param[out] buffer destination for up to @p capacity request bytes.
  * @param[in] capacity destination size in bytes.

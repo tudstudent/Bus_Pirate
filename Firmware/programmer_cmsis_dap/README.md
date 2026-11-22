@@ -1,11 +1,15 @@
 # CMSIS-DAP v2 personality
 
-**Status:** SWD core and USB bulk personality implemented; the core passes its
-host-native simulation.  No hardware validation has been performed, so USB
-enumeration, SWD timing and real-target operation are all pending.
+**Status:** SWD core and USB bulk personality implemented as a runtime
+personality in the default v4 image; the core passes its host-native
+simulation.  No hardware validation has been performed, so USB enumeration,
+SWD timing and real-target operation are all pending.
 
 This directory contains the native CMSIS-DAP v2 personality for the Bus Pirate
-v4.  The complete build specification is
+v4.  It is not a separate image: like AVRISP-MKII, it is entered from the
+binary bitbang layer (`BBIO1`) with byte `0x0A`, re-enumerates the v4 as a
+vendor-class bulk device, and restores the CDC device when it ends.  The
+complete build specification is
 [`docs/dev/swd-cmsis-dap-investigation.md`](../../docs/dev/swd-cmsis-dap-investigation.md);
 the user-facing page is
 [`docs/programmers/cmsis_dap/README.md`](../../docs/programmers/cmsis_dap/README.md).
@@ -27,16 +31,31 @@ The PHY stays inline in `dap_config.h`; it is small enough that a separate
 
 ## Build
 
-The personality is an opt-in v4 image and does not replace the default CDC
-image:
+The personality is part of the default v4 image and is selected at runtime:
 
 ```
-make -C Firmware BP_VERSION=V4 CMSIS_DAP=1
-# -> Firmware/bpv4-cmsis-dap.hex
+make -C Firmware BP_VERSION=V4
+# -> Firmware/bpv4.hex
 ```
 
-The default V4 and V3 builds do not compile this directory.  A V3 build with
-`CMSIS_DAP=1` stops at the v4-only guard in `configuration.h`.
+The default V4 and V3 builds are unchanged in structure: V4 includes the
+personality, V3 does not (the v4-only guard in `configuration.h` stops a v3
+build that forces the feature).  There is no separate CMSIS-DAP hex.
+
+## Entry and exit
+
+1. Reach `BBIO1` (20 × `0x00`).
+2. Send byte `0x0A`.  The CDC device detaches and the v4 re-enumerates as
+   `04D8:FB01`.
+3. Open the probe with OpenOCD or pyOCD.  The startup budget is 120 seconds
+   to the first complete request; after that the provisional idle budget is
+   five minutes.
+4. The personality ends on the idle budget, a USB reset/deconfiguration, or
+   the vendor command `[0x80, 0x00]`.  It releases the SWD pins, restores CDC
+   and returns to `BBIO1`; send `0x0F` from `BBIO1` for the terminal.
+
+The idle budget is provisional and belongs to the bench test list; a long GDB
+idle session may require no timeout or a longer value.
 
 ## Public interface
 
@@ -131,6 +150,8 @@ not part of the personality.
   Free-DAP core; standard 64/136/224-bit sequences are unaffected.
 - `DAP_TransferAbort` is accepted without a reply but cannot preempt the
   synchronous transfer already executing.
+- The five-minute idle exit is provisional; the bench test decides between a
+  longer value, no timeout, or vendor-exit only.
 - Any hardware timing, signal-integrity or real-target validation.
 - OpenOCD/pyOCD/GDB sessions, multi-drop hardware validation and regression of
   the default image and AVRISP-MKII build on hardware.

@@ -23,6 +23,7 @@ XSVF player is the exception: it ignores `0x00` and leaves with `0x0F`.
 | `0x07` | PIC | `PIC1` | [PIC binary command set](../../programmers/pic/binary.md) |
 | `0x08` | AVRISP-MKII USB personality (v4) | none | [AVRISP-MKII](../../programmers/avrisp/entry.md) |
 | `0x09` | AVRISP-MKII serial route (v4) | none | [serial route](../../programmers/avrisp/serial-route.md) |
+| `0x0A` | CMSIS-DAP v2 USB personality (v4) | none | [CMSIS-DAP](../../programmers/cmsis_dap/README.md) |
 | `0x18` | XSVF player (v4 only) | `XSV1` | [XSVF player](../jtag/xsvf.md) |
 
 Notes:
@@ -36,15 +37,18 @@ Notes:
   reset as BBIO1 entry, then applies the mode's own defaults.  The XSVF entry
   skips that reset: it configures only its four JTAG pins and switches the
   regulator on, leaving the other pins and the pull-ups alone.
-- The AVRISP-MKII entries have **no command loop and no identifier**.  They
-  hand the link to the personality: the USB route holds about **120 seconds**
-  from attach to the first complete non-empty request, the serial route about
-  **five seconds** from entry, then both end after about **five seconds** of
-  idle once a request has arrived, or on a reset; on the way out it resets the
-  hardware and prints `BBIO1` again (the USB route re-enumerates first).  Empty
-  packets reset neither window.  They are accepted
-  only from BBIO1, and only on v4.  On a v3 build both bytes are answered with
-  `0x00` and the layer then re-announces itself with `BBIO1`.
+- The AVRISP-MKII entries (`0x08`, `0x09`) and the CMSIS-DAP entry (`0x0A`)
+  have **no command loop and no identifier**.  They hand the link to the
+  personality: the AVRISP USB route holds about **120 seconds** from attach to
+  the first complete non-empty request, the AVRISP serial route about **five
+  seconds** from entry, then both end after about **five seconds** of idle once
+  a request has arrived, or on a reset.  CMSIS-DAP holds the same 120-second
+  startup budget and a provisional **five-minute** idle after the first
+  request.  On the way out each personality resets the hardware and prints
+  `BBIO1` again (the USB routes re-enumerate first).  Empty packets reset
+  neither window.  They are accepted only from BBIO1, and only on v4.  On a v3
+  build these bytes are answered with `0x00` and the layer then re-announces
+  itself with `BBIO1`.
 - `RAW1` is the **shared** raw-wire mode.  It serves 2-Wire and 3-Wire; the
   entry sequence, shared framing and worked exchange are owned by
   [the shared `RAW1` page](../wire/binary.md).  Entry always selects 2 wires,
@@ -77,6 +81,7 @@ hardware; the two are not the same interface.
 | — | `0x06` | `OCD1` | no terminal mode |
 | — | `0x18` | `XSV1` | no terminal mode (v4 only) |
 | — | `0x08` / `0x09` | none | AVRISP-MKII personality (v4 only) |
+| — | `0x0A` | none | CMSIS-DAP v2 personality (v4 only) |
 
 Do not rely on terminal settings carrying into a binary mode: each mode applies
 the defaults it needs on entry (speed, output type, width), so configure the
@@ -345,6 +350,7 @@ answers `0x00`.  `PIC1`, `OCD1` and `XSV1` are outside this matrix.
 | SPI / I2C / 1-Wire / raw wire entries | present, unverified | present |
 | OpenOCD (`0x06`) and `PIC1` (`0x07`) | present, unverified | present |
 | AVRISP-MKII entries (`0x08`, `0x09`) | — (`0x00`, then `BBIO1`) | present |
+| CMSIS-DAP entry (`0x0A`) | — (`0x00`, then `BBIO1`) | present |
 | XSVF entry (`0x18`) | — (`0x00`, stays in BBIO1) | present |
 | pull-up feed (`0x5x`) | — (`0x00`) | present |
 | SMPS group (`0xFx`) | — (`0x00`) | routed; `0x00` unless the optional build is enabled |

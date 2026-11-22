@@ -12,8 +12,9 @@ Target: v4 only. The v3 has no USB device port and is outside this build.
 Make the v4 enumerate as a standard CMSIS-DAP v2 debug probe over USB bulk,
 with SWD on the header, so OpenOCD, pyOCD and GDB can debug and program ARM
 Cortex-M targets with no custom host tool. This is the SWD sibling of the
-AVRISP-MKII personality: one native USB personality, one standard host
-protocol, and the host owns the target-specific algorithms.
+AVRISP-MKII personality: one native USB personality entered at runtime from
+the binary layer, one standard host protocol, and the host owns the
+target-specific algorithms. It is not a separate firmware image.
 
 ## 2. Completeness definition
 
@@ -26,7 +27,7 @@ protocol, and the host owns the target-specific algorithms.
 - SWO UART and Manchester trace.
 - Multi-drop and dormant-to-SWD.
 - User and maintainer documentation.
-- No regression to the default v4 image or the AVRISP-MKII build.
+- No regression to the normal CDC boot or the AVRISP-MKII personality.
 
 JTAG, CMSIS-DAP UART commands and vendor commands are **separate non-SWD
 features**, not silent omissions. They are listed in §4 and are not part of
@@ -107,7 +108,10 @@ commands. JTAG, UART and vendor commands remain separate non-SWD features.
   dedicated PID under the Bus Pirate VID. Candidate `0x04D8:0xFB01`; confirm
   the final value before release.
 - **Re-enumeration:** reuse the AVRISP-MKII vendor-class detach/attach path.
-  The default CDC image and the CMSIS-DAP personality are separate builds.
+  The personality is entered from `BBIO1` with byte `0x0A`; it is part of the
+  default v4 image, not a separate build.  On the idle budget, a USB
+  reset/deconfiguration or the vendor exit it releases the pins and restores
+  CDC.
 - **Host drivers:** WinUSB/libusb on Windows, usbfs/libusb on Linux. OpenOCD
   and pyOCD already support CMSIS-DAP v2 bulk.
 - **Recovery:** truncated requests return `0xFF`; attach attempts are bounded
@@ -159,19 +163,20 @@ commands. JTAG, UART and vendor commands remain separate non-SWD features.
   - `swo.c/h` — UART/Manchester capture, buffer and status.
   - `usb_cmsis_dap.c/h` — bulk endpoints, descriptors, re-enumeration.
 - `Firmware/configuration.h`:
-  - `BP_ENABLE_CMSIS_DAP_SUPPORT`, default off.
+  - `BP_ENABLE_CMSIS_DAP_SUPPORT`, enabled in the default v4 feature block.
   - `BP_CMSIS_DAP_SWO`, on for the complete build.
-  - `BP_CMSIS_DAP_JTAG`, off; `BP_CMSIS_DAP_UART`, off; vendor hooks off.
+  - `BP_CMSIS_DAP_JTAG`, off; `BP_CMSIS_DAP_UART`, off; vendor hooks off
+    except the `[0x80, 0x00]` exit.
   - Reject `BUSPIRATEV3` with a compile error.
-- `Firmware/Makefile`: add the source list under the flag; define a distinct
-  artifact name (`bpv4-cmsis-dap.hex`) so the default image is not clobbered.
-- `Firmware/core_system/main.c` and the USB descriptors: select the
-  personality at build time; reuse the AVRISP-MKII re-enumeration pattern.
-- **Build variants:** default v4 image unchanged; CMSIS-DAP v4 image; AVRISP
-  MKII image. A combined image with runtime personality selection is an
-  optional extension, not required for the complete SWD build.
-- **Resource budget:** measure flash and RAM. If the complete SWD image does
-  not fit, reduce only non-SWD features (JTAG/UART/vendor) or optimize; do not
+- `Firmware/Makefile`: add the source list to the v4 build; no separate
+  artifact.  The default image is `bpv4.hex`.
+- `Firmware/protocol_binary/binary_io.c`: add the `0x0A` entry;
+  `Firmware/programmer_cmsis_dap/cmsis_dap.c` owns the blocking personality
+  lifecycle.  `main.c` boots CDC normally and is not changed.
+- **Build:** one default v4 image.  CMSIS-DAP and AVRISP-MKII are runtime
+  personalities entered from `BBIO1`; there is no dedicated image or variant.
+- **Resource budget:** measure flash and RAM. If the default image does not
+  fit, reduce only non-SWD features (JTAG/UART/vendor) or optimize; do not
   cut SWD/SWO acceptance.
 
 ## 9. Host validation
@@ -222,18 +227,26 @@ Connect through OpenOCD or pyOCD; load, step, break, watch and reset.
 - SWD bit-level: line reset, JTAG-to-SWD, parity, ACK, turnaround, posted
   reads, block transfers, abort.
 - SWO: UART and Manchester decode, ring buffer, overflow, start/stop.
-- USB: descriptors, endpoint state, disconnect/re-enumerate, malformed
-  requests, oversized requests.
-- Build: v3 rejected, v4 default unchanged, CMSIS-DAP image size.
+- USB: descriptors, endpoint state, `0x0A` entry/exit, disconnect/re-enumerate,
+  malformed requests, oversized requests.
+- Build: v3 rejected, v4 default includes the personality; size and normal
+  CDC boot.
 
 ### Bench
 
+- Entry/exit: `BBIO1` `0x0A` → DAP enumeration; idle, USB reset and the vendor
+  exit restore CDC and `BBIO1`; `0x0F` returns to the terminal.
+- Idle policy: run a GDB session idle at 1, 5 and 30 minutes.  Verify the
+  provisional five-minute exit, the immediate `[0x80, 0x00]` exit and the USB
+  reset exit.  Choose the final idle budget: five minutes, a longer value, no
+  timeout, or vendor-exit only; record the decision.
 - IDCODE, DP/AP read/write, memory, flash erase/program/verify.
 - Halt/resume, breakpoints, watchpoints, reset.
 - SWO trace in UART and Manchester modes.
 - Multi-drop and dormant-to-SWD.
 - Windows and Linux with OpenOCD and pyOCD.
-- Regression: default v4 image, AVRISP-MKII build, host `bp` tests, docs links.
+- Regression: normal CDC boot, AVRISP-MKII personality, host `bp` tests, docs
+  links.
 
 ### Acceptance
 
@@ -246,17 +259,19 @@ The build is complete only when:
 3. SWO works in UART and Manchester modes on a supported target.
 4. Multi-drop and dormant-to-SWD work.
 5. Windows and Linux hosts pass the same target matrix.
-6. The default v4 image and the AVRISP-MKII build are unchanged.
+6. The default v4 image still boots CDC, the AVRISP-MKII personality still
+   works, and the CMSIS-DAP personality enters and leaves through `BBIO1`.
 7. The user and maintainer docs are updated and link-checked.
 
 ## 11. Documentation deliverables
 
-- `docs/programmers/swd/`: README, wiring, host setup, sessions, SWO, edge
-  cases, limits.
+- `docs/programmers/cmsis_dap/`: README, wiring, host setup, sessions, SWO,
+  edge cases, limits.
 - `docs/SPEC.md`: add the SWD/CMSIS-DAP personality row.
 - `docs/dev/code-map.md`: file and symbol map.
 - `docs/dev/verification.md`: basis for each SWD claim.
-- `docs/dev/building.md`: the CMSIS-DAP build variant and artifact name.
+- `docs/dev/building.md`: the default v4 image includes the personality; no
+  separate variant or artifact name.
 - This investigation and the starter page.
 
 ## 12. Risks and decisions
@@ -268,28 +283,29 @@ The build is complete only when:
 | SWO Manchester decode | Use timer/CN capture; validate at 1–4 Mbit/s; keep a UART path |
 | Flash/RAM budget | Measure early; drop only non-SWD JTAG/UART/vendor features |
 | PID/driver | Use a dedicated PID; validate WinUSB/libusb on Windows and Linux |
-| AVRISP-MKII coexistence | Separate builds first; combined image is optional |
+| AVRISP-MKII coexistence | Second personality entered from `BBIO1`; one image, shared EP2 and `user_configured_init()` hook |
 | v3 | No USB device; out of scope for the native probe |
 
 Open decisions to close before implementation:
 
 - Final USB PID and product string.
 - SWO pin choice (`MISO` or `AUX`) and UART/timer routing.
-- Whether the combined AVRISP-MKII + CMSIS-DAP image is required; the complete
-  SWD build does not depend on it.
+- Final idle exit policy from the bench test: five minutes, longer, none, or
+  vendor-exit only.
 - Final SWD clock ceiling after timing validation.
 
 ## 13. Milestones to the complete build
 
-1. USB personality, DAP core, `DAP_Info`/`Connect`/`Transfer`, SWD IDCODE,
-   and the **SWD v2 sequence/TARGETSEL path** in the command surface.  The
-   multi-drop path is designed in here; it is not bolted on later.
+1. USB personality entry (`BBIO1` `0x0A`), DAP core, `DAP_Info`/`Connect`/
+   `Transfer`, SWD IDCODE, and the **SWD v2 sequence/TARGETSEL path** in the
+   command surface.  The multi-drop path is designed in here; it is not bolted
+   on later.
 2. DP/AP memory access and OpenOCD/pyOCD flash programming.
 3. Halt/resume, breakpoints, watchpoints, GDB.
 4. SWO UART and Manchester.
 5. Multi-drop validation on two different STM32H5 LQFP64 parts (or the RP2040
    reference) and Windows/Linux validation.
-6. Docs, build variants, size/regression, final acceptance.
+6. Docs, default-image size/regression and final acceptance.
 
 Phase 5 is a validation milestone, not the first implementation and not a
 future firmware or hardware version.  Multi-drop is part of this complete

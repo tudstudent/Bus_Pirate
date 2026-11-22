@@ -11,46 +11,67 @@ not treat any host command here as bench-tested.
 device port; a v3 build with the feature switch stops with a compile-time
 error.
 
-This is the native CMSIS-DAP v2 personality for the v4: the Bus Pirate
-enumerates as a vendor-class USB bulk device that OpenOCD and pyOCD drive with
-their standard `cmsis-dap` driver.  It is a separate, opt-in image; the default
-v4 CDC image and the AVRISP-MKII personality are unchanged.
+This is the native CMSIS-DAP v2 personality for the v4.  It is part of the
+default v4 image and is entered at runtime, like AVRISP-MKII: from `BBIO1` with
+byte `0x0A` the CDC device detaches, the v4 enumerates as a vendor-class USB
+bulk device that OpenOCD and pyOCD drive with their standard `cmsis-dap`
+driver, and the CDC device is restored when the personality ends.  It is not a
+separate image and has no terminal mode.
 
 ## Build
 
-The switch is `BP_ENABLE_CMSIS_DAP_SUPPORT`, default off.  The Makefile
-variable selects it and gives the artifact a distinct name:
-
-```
-make -C Firmware BP_VERSION=V4 CMSIS_DAP=1
-# -> Firmware/bpv4-cmsis-dap.hex
-```
-
-`bpv4-cmsis-dap.hex` is the dedicated probe image.  It boots directly as the
-CMSIS-DAP device; there is no terminal or CDC serial port in this image.  To
-return to the normal Bus Pirate, flash the default image:
+The personality is in the default v4 image; there is no build switch and no
+separate hex:
 
 ```
 make -C Firmware BP_VERSION=V4
 # -> Firmware/bpv4.hex
 ```
 
-The default v4 and v3 images do not compile the personality and are unchanged.
-Forcing the switch on a v3 build fails with:
+Flash it with [the normal procedure](../../dev/flashing.md).  The v3 has no USB
+device port; forcing the feature on a v3 build stops with:
 
 ```
 #error "The CMSIS-DAP v2 personality requires Bus Pirate v4 hardware."
 ```
 
+## Enter and leave
+
+1. Open the normal CDC port and reach `BBIO1` with 20 × `0x00`; the reply is
+   `BBIO1`.
+2. Send byte `0x0A`.  The CDC port disappears and the v4 enumerates as
+   `04D8:FB01`.
+3. Start OpenOCD or pyOCD.  The startup budget is 120 seconds to the first
+   complete request.
+4. The personality ends on:
+   - the provisional five-minute idle budget after the last request,
+   - a USB reset or interface deconfiguration,
+   - the vendor command `[0x80, 0x00]`.
+
+On the way out it releases the SWD pins, restores CDC and returns to `BBIO1`.
+Send `0x0F` from `BBIO1` for the terminal.  Empty packets (ZLPs) extend
+neither budget.  The idle value is provisional and is a bench-test item.
+
+```python
+import serial
+
+ser = serial.Serial("COM6", 115200, timeout=0.2)
+for _ in range(20):
+    ser.write(b"\x00")
+print(ser.read(5))          # BBIO1
+ser.write(b"\x0a")          # enter CMSIS-DAP; CDC disappears
+ser.close()
+```
+
 The DAP core port (`dap_config.h`, `dap_core.*`, `dap_queue.*`) supplies
-`dap_core_init()`/`dap_core_process()`; this image adds the USB personality and
-request framing around that interface.
+`dap_core_init()`/`dap_core_process()`; the default image adds the USB
+personality and request framing around that interface.
 
 ## USB identity
 
 | Item | Value |
 |---|---|
-| VID:PID | `04D8:FB01` (Dangerous Prototypes VID; dedicated CMSIS-DAP PID) |
+| VID:PID | `04D8:FB01` (Dangerous Prototypes VID; candidate CMSIS-DAP PID) |
 | Manufacturer string | `Dangerous Prototypes` |
 | Product string | `Bus Pirate v4 CMSIS-DAP` |
 | Serial string | `00000001` |
@@ -151,6 +172,11 @@ CMSIS-DAP probe is attached.  The pyOCD path is not yet verified on hardware.
 - Final descriptor read-back (interface string, 200 mA) and EP2 bulk command
   flow on real hardware.  The first image enumerated correctly as `04D8:FB01`
   with the expected product string.
+- The `BBIO1` `0x0A` entry, 120 s startup budget, CDC restore and `BBIO1`
+  return path.
+- The idle exit: run a GDB session idle at 1, 5 and 30 minutes and choose the
+  five-minute provisional value, a longer value, no timeout, or vendor-exit
+  only.  Record the decision in the investigation's test list.
 - SWD line reset, JTAG-to-SWD, IDCODE, DP/AP access, parity and turnaround.
 - SWCLK timing at 500 kHz and above; no rate is verified.
 - nRESET behaviour and SWO capture.

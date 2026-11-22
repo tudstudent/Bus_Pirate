@@ -25,6 +25,7 @@
 #define BP_CMSIS_DAP_CORE_H
 
 #include <stdint.h>
+#include <stdbool.h>
 
 /** Maximum request packet accepted by the wrapper (DAP_CONFIG_PACKET_SIZE). */
 #define DAP_CORE_REQUEST_MAX 64
@@ -54,5 +55,18 @@ int dap_core_init(void);
  */
 int dap_core_process(const uint8_t *req, int req_len, uint8_t *resp,
                      int resp_max);
+
+/**
+ * @brief Requests the personality to leave after the response is sent.
+ *
+ * The Bus Pirate vendor command [0x80, 0x00] sets this flag.  The personality
+ * sends the [0x80, 0x00] reply and then restores CDC.
+ */
+bool dap_core_should_exit(void);
+
+/**
+ * @brief Releases the SWD pins after the personality ends.
+ */
+void dap_core_shutdown(void);
 
 #endif /* !BP_CMSIS_DAP_CORE_H */

@@ -50,11 +50,6 @@
 
 #include "core_usb/descriptors.h"
 
-#ifdef BP_ENABLE_CMSIS_DAP_SUPPORT
-#include "programmer_cmsis_dap/cmsis_dap.h"
-#include "programmer_cmsis_dap/usb_cmsis_dap.h"
-#endif
-
 void usb_suspend(void);
 extern volatile uint8_t usb_device_state;
 
@@ -114,19 +109,11 @@ int main(void) {
 #endif /* !USB_INTERRUPTS */
   } while (usb_device_state < CONFIGURED_STATE);
 
-#ifndef BP_ENABLE_CMSIS_DAP_SUPPORT
   usb_register_sof_handler(CDCFlushOnTimeout);
-#endif /* !BP_ENABLE_CMSIS_DAP_SUPPORT */
 
 #endif /* BUSPIRATEV4 */
 
   bp_disable_usb_led();
-
-#ifdef BP_ENABLE_CMSIS_DAP_SUPPORT
-  /* Dedicated probe image: the DAP loop only returns if the core cannot
-     start; by then it has restored the CDC device. */
-  cmsis_dap_enter();
-#endif /* BP_ENABLE_CMSIS_DAP_SUPPORT */
 
   /* Starts processing user requests. */
   serviceuser();
@@ -220,13 +207,9 @@ void initialize_board(void) {
 
   /* Initialize the USB-based serial port. */
 
-#ifdef BP_ENABLE_CMSIS_DAP_SUPPORT
-  usb_cmsis_dap_initialize();
-#else
   initCDC();
   usb_init(cdc_device_descriptor, cdc_config_descriptor, cdc_str_descs,
            USB_NUM_STRINGS);
-#endif /* BP_ENABLE_CMSIS_DAP_SUPPORT */
   usb_start();
 #endif /* BUSPIRATEV4 */
 

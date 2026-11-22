@@ -20,6 +20,10 @@
  * dispatching each slice through dap_internal_process_one().
  */
 
+#include "base.h"
+
+#ifdef BP_ENABLE_CMSIS_DAP_SUPPORT
+
 #include <string.h>
 
 #include "dap/dap.h"
@@ -345,3 +349,5 @@ int dap_queue_handle_block(const uint8_t *req, int req_len, uint8_t *resp,
 
   return 2 + used;
 }
+
+#endif /* BP_ENABLE_CMSIS_DAP_SUPPORT */

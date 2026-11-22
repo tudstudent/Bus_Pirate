@@ -15,6 +15,10 @@
  * @brief Thin wrapper around the imported Free-DAP core.
  */
 
+#include "base.h"
+
+#ifdef BP_ENABLE_CMSIS_DAP_SUPPORT
+
 #include <string.h>
 
 #include "dap/dap.h"
@@ -33,6 +37,7 @@ enum {
   DAP_CMD_TRANSFER_BLOCK = 0x06,
   DAP_CMD_QUEUE = 0x7E,
   DAP_CMD_EXECUTE = 0x7F,
+  DAP_CMD_VENDOR_EXIT = 0x80,
 };
 
 enum {
@@ -68,6 +73,7 @@ enum {
  * and so dap_filter_request() can inspect the same bytes.
  */
 static uint8_t dap_core_request[DAP_CORE_REQUEST_MAX];
+static bool dap_core_exit_requested;
 
 /*- Helpers -----------------------------------------------------------------*/
 
@@ -251,6 +257,7 @@ int dap_internal_process_one(uint8_t *req, int req_len, uint8_t *resp,
 /*- Public interface --------------------------------------------------------*/
 
 int dap_core_init(void) {
+  dap_core_exit_requested = false;
   dap_init();
 
   return 0;
@@ -268,6 +275,18 @@ int dap_core_process(const uint8_t *req, int req_len, uint8_t *resp,
 
   memcpy(dap_core_request, req, (size_t)req_len);
   command = dap_core_request[0];
+  dap_core_exit_requested = false;
+
+  /* Bus Pirate vendor extension: [0x80, 0x00] leaves the personality. */
+  if (command == DAP_CMD_VENDOR_EXIT) {
+    if (req_len < 2 || dap_core_request[1] != 0x00 || resp_max < 2) {
+      return -1;
+    }
+    resp[0] = DAP_CMD_VENDOR_EXIT;
+    resp[1] = 0x00;
+    dap_core_exit_requested = true;
+    return 2;
+  }
 
   /*
    * 0x7E and 0x7F carry the same complete atomic block in one packet and both
@@ -307,3 +326,13 @@ int dap_core_process(const uint8_t *req, int req_len, uint8_t *resp,
 
   return added;
 }
+
+bool dap_core_should_exit(void) {
+  return dap_core_exit_requested;
+}
+
+void dap_core_shutdown(void) {
+  DAP_CONFIG_DISCONNECT();
+}
+
+#endif /* BP_ENABLE_CMSIS_DAP_SUPPORT */

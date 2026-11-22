@@ -381,6 +381,30 @@ static void test_malformed_requests(void) {
   CHECK(size == -1);
 }
 
+static void test_vendor_exit(void) {
+  const uint8_t exit_request[] = {0x80, 0x00};
+  const uint8_t bad_exit[] = {0x80, 0x01};
+  const uint8_t info[] = {0x00, 0x01};
+  int size;
+
+  begin_test();
+
+  size = run(exit_request, (int)sizeof(exit_request));
+  CHECK(size == 2);
+  CHECK(response[0] == 0x80);
+  CHECK(response[1] == 0x00);
+  CHECK(dap_core_should_exit());
+
+  size = dap_core_process(bad_exit, (int)sizeof(bad_exit), response,
+                          (int)sizeof(response));
+  CHECK(size == -1);
+  CHECK(!dap_core_should_exit());
+
+  size = run(info, (int)sizeof(info));
+  CHECK(size > 0);
+  CHECK(!dap_core_should_exit());
+}
+
 static void test_queued_commands(void) {
   const uint8_t queue_first[] = {0x7E, 0x02, 0x12, 0x10, 0x33,
                                  0xCC, 0x09, 0x01, 0x00};
@@ -451,6 +475,7 @@ int main(void) {
   test_swj_sequence();
   test_swd_sequence();
   test_malformed_requests();
+  test_vendor_exit();
   test_queued_commands();
 
   if (failures != 0) {

@@ -177,6 +177,7 @@ check the selection in the terminal first, or use `AUX` / `CS` from BBIO1.
 | `0x07` | enter PIC | `PIC1` |
 | `0x08` | enter AVRISP-MKII USB personality (**v4 only**) | none; v3: `0x00`, then `BBIO1` |
 | `0x09` | enter AVRISP-MKII serial STK500v2 route (**v4 only**) | none; v3: `0x00`, then `BBIO1` |
+| `0x0A` | enter CMSIS-DAP v2 USB personality (**v4 only**) | none; v3: `0x00`, then `BBIO1` |
 | `0x0F` | return to the terminal through a reset | `0x01`, then reset |
 | `0x10` | short self-test | error count |
 | `0x11` | full self-test, jumpers required | error count |
@@ -189,11 +190,11 @@ check the selection in the terminal first, or use `AUX` / `CS` from BBIO1.
 | `0x70` | wait for an edge on the selected AUX pin | 2 bytes (see below) |
 
 Reserved or unrecognised commands are answered with `0x00`; these include
-`0x03` (retired UART), `0x0A`–`0x0E`, `0x17`, `0x19`–`0x3F`, `0x60`–`0x6F`
+`0x03` (retired UART), `0x0B`–`0x0E`, `0x17`, `0x19`–`0x3F`, `0x60`–`0x6F`
 and `0x71`–`0x7F`.
 The ranges `0x40`–`0x5F` and `0x80`–`0xFF` are not commands at all.
 
-### Entering the sub-protocols (`0x01`–`0x09`, `0x18`)
+### Entering the sub-protocols (`0x01`–`0x0A`, `0x18`)
 
 Each entry switches the layer to that protocol's command loop and prints the
 protocol's identifier.  Send `0x00` to the sub-protocol to return to `BBIO1`.
@@ -202,14 +203,17 @@ layer stays in `BBIO1`.  The XSVF player is the other exception: it ignores
 `0x00`, so use `0x0F` (below).
 The command sets and links are in [sub-protocols.md](sub-protocols.md); the
 `0x08`/`0x09` personalities are in
-[the AVRISP-MKII set](../../programmers/avrisp/entry.md).  Those two
+[the AVRISP-MKII set](../../programmers/avrisp/entry.md) and `0x0A` is the
+[CMSIS-DAP v2 personality](../../programmers/cmsis_dap/README.md).  These
 entries have no command loop and no identifier: they hand the link to the
-personality.  The USB route waits about two minutes for the first complete
-non-empty request (the serial route about five seconds from entry), then both
-end after about five seconds of idle once such a request has arrived; empty
-packets extend neither window.  A reset also ends it, then it prints `BBIO1`
-again.  On a v3 build both bytes are answered with
-`0x00` and the layer re-announces itself with `BBIO1`, so read until `BBIO1`.
+personality.  The AVRISP USB route waits about two minutes for the first
+complete non-empty request (the serial route about five seconds from entry),
+then both end after about five seconds of idle once such a request has arrived;
+the CMSIS-DAP startup budget is also about two minutes, with a provisional
+five-minute idle after the first request.  Empty packets extend neither
+window.  A reset also ends them, then they print `BBIO1` again.  On a v3 build
+these bytes are answered with `0x00` and the layer re-announces itself with
+`BBIO1`, so read until `BBIO1`.
 
 ### Reset (`0x0F`)
 
@@ -407,6 +411,7 @@ The wait reports that an edge occurred, not a count or a pulse width.  Use
 | state byte / direction byte | present, unverified | present |
 | `0x00`, `0x01`–`0x07`, `0x0F` | present, unverified | present |
 | `0x08` / `0x09` AVRISP-MKII | — (`0x00`, then `BBIO1`) | present |
+| `0x0A` CMSIS-DAP | — (`0x00`, then `BBIO1`) | present |
 | self-test `0x10` / `0x11` | present, unverified | present |
 | PWM `0x12` / `0x13` | present, unverified | present |
 | ADC `0x14` / `0x15`, frequency `0x16` | present, unverified | present |
