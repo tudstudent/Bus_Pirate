@@ -1,0 +1,279 @@
+/*
+ * This file is part of the Bus Pirate project
+ * (http://code.google.com/p/the-bus-pirate/).
+ *
+ * To the extent possible under law, the Bus Pirate project has waived all
+ * copyright and related or neighboring rights to Bus Pirate.  This work is
+ * published from United States.
+ *
+ * For details see: http://creativecommons.org/publicdomain/zero/1.0/.
+ */
+
+/**
+ * @file dap_config.h
+ *
+ * @brief Free-DAP configuration and SWD physical layer for the Bus Pirate v4.
+ *
+ * The v4 header uses the normal bus pins:
+ *
+ * | Signal | Bus Pirate pin | PIC24FJ256GB106 pin |
+ * |---|---|---|
+ * | SWCLK  | CLK            | RD2                 |
+ * | SWDIO  | MOSI           | RD1                 |
+ * | nRESET | AUX            | RD5                 |
+ * | SWO    | MISO           | RD3                 |
+ *
+ * nRESET is AUX rather than CS because CS is not otherwise used by SWD and
+ * AUX is the conventional Bus Pirate reset/side signal.  SWO is an input only;
+ * the Free-DAP core does not capture trace yet, so the pin is configured and
+ * exposed for the SWO layer without being driven.
+ *
+ * All timing values live in the BP_CMSIS_DAP_TIMING_* block below.  They are
+ * conservative estimates for FCY = 16 MHz, not calibrated measurements.  SWD
+ * timing and the real clock ceiling remain bench-pending.
+ *
+ * This file must stay a header-only physical layer.  If a future change needs
+ * out-of-line code, add swd_phy.c/h rather than growing this file.
+ */
+
+#ifndef BP_CMSIS_DAP_DAP_CONFIG_H
+#define BP_CMSIS_DAP_DAP_CONFIG_H
+
+#include "base.h"
+
+/*- Timing and pin constants ------------------------------------------------*/
+
+/*
+ * Free-DAP stores the requested SWD frequency in a plain int.  XC16 int is
+ * 16 bits, so a raw 1 MHz request would truncate before dap_setup_clock()
+ * sees it.  The wrapper scales DAP_SWJ_Clock requests by this factor:
+ *
+ *     scaled = frequency / BP_CMSIS_DAP_TIMING_CLOCK_SCALE
+ *
+ * and compensates with the delay constant below.  Keep the two values in
+ * sync:
+ *
+ *     delay = (DAP_CONFIG_DELAY_CONSTANT * 1000) / scaled_frequency
+ *           = (2000 / SCALE * 1000) / (frequency / SCALE)
+ *           = 2000000 / frequency
+ *
+ * One DAP_CONFIG_DELAY() iteration is intended to be about four instruction
+ * cycles (250 ns at FCY = 16 MHz), so 1 MHz gives two iterations per half
+ * period.  All of this is a bench-calibration starting point, not a measured
+ * timing guarantee.
+ */
+#define BP_CMSIS_DAP_TIMING_CLOCK_SCALE 32U
+#define BP_CMSIS_DAP_TIMING_DELAY_CONSTANT 64UL
+#define BP_CMSIS_DAP_TIMING_MIN_SCALED_CLOCK 16U
+#define BP_CMSIS_DAP_TIMING_MAX_SCALED_CLOCK 32767U
+
+/*
+ * Conservative initial rate.  DAP_CONFIG_DEFAULT_CLOCK is the scaled value
+ * consumed by dap_init(), so 31250 corresponds to about 1 MHz.
+ */
+#define BP_CMSIS_DAP_TIMING_DEFAULT_CLOCK_HZ 1000000UL
+#define BP_CMSIS_DAP_TIMING_DEFAULT_CLOCK_SCALED \
+  (BP_CMSIS_DAP_TIMING_DEFAULT_CLOCK_HZ / BP_CMSIS_DAP_TIMING_CLOCK_SCALE)
+
+/*
+ * Keep all requests on the slow (delay-counted) path.  The no-delay fast path
+ * is compiled but not selected; its real ceiling is bench-pending.
+ */
+#define BP_CMSIS_DAP_TIMING_FAST_CLOCK_HZ 1000000UL
+
+/* DAP_ResetTarget drives nRESET low for this long, then releases it. */
+#define BP_CMSIS_DAP_TIMING_RESET_PULSE_MS 10U
+#define BP_CMSIS_DAP_TIMING_RESET_SETTLE_MS 10U
+
+/*- Free-DAP configuration --------------------------------------------------*/
+
+#define DAP_CONFIG_DEFAULT_PORT DAP_PORT_SWD
+#define DAP_CONFIG_DEFAULT_CLOCK BP_CMSIS_DAP_TIMING_DEFAULT_CLOCK_SCALED
+
+#define DAP_CONFIG_PACKET_SIZE 64
+#define DAP_CONFIG_PACKET_COUNT 1
+
+/*
+ * DAP_CONFIG_PRODUCT_STR must contain "CMSIS-DAP" for the standard host
+ * drivers.  Keep these strings in sync with the USB descriptors when the
+ * bulk personality is linked.
+ */
+#define DAP_CONFIG_VENDOR_STR "Bus Pirate"
+#define DAP_CONFIG_PRODUCT_STR "Bus Pirate CMSIS-DAP"
+#define DAP_CONFIG_CMSIS_DAP_VER_STR "2.0.0"
+#define DAP_CONFIG_FW_VER_STR "2.0.0"
+
+/* JTAG is deliberately not part of the SWD personality. */
+
+/* No RAM function copy is needed on the PIC24; flash execution is fine. */
+#define DAP_CONFIG_PERFORMANCE_ATTR
+
+#define DAP_CONFIG_DELAY_CONSTANT BP_CMSIS_DAP_TIMING_DELAY_CONSTANT
+#define DAP_CONFIG_FAST_CLOCK BP_CMSIS_DAP_TIMING_FAST_CLOCK_HZ
+
+/*
+ * DAP_Delay and SWJ_Pins waits use this instead of Free-DAP's
+ * DAP_CONFIG_DELAY_CONSTANT conversion, which is calibrated for the larger
+ * unscaled clock constant.
+ */
+#define DAP_CONFIG_DELAY_MS(milliseconds) bp_delay_ms((uint16_t)(milliseconds))
+
+/*- Pin helpers -------------------------------------------------------------*/
+
+/*
+ * Outputs are written through LATx, not PORTx: a PORT write is a
+ * read-modify-write whose read side samples the pin (see hardwarev4.h).
+ * Inputs are read through PORTx.
+ */
+
+static inline void DAP_CONFIG_SWCLK_TCK_write(int value) {
+  BP_CLK_LAT = value ? HIGH : LOW;
+  BP_CLK_DIR = OUTPUT;
+}
+
+static inline void DAP_CONFIG_SWCLK_TCK_set(void) {
+  BP_CLK_LAT = HIGH;
+  BP_CLK_DIR = OUTPUT;
+}
+
+static inline void DAP_CONFIG_SWCLK_TCK_clr(void) {
+  BP_CLK_LAT = LOW;
+  BP_CLK_DIR = OUTPUT;
+}
+
+static inline int DAP_CONFIG_SWCLK_TCK_read(void) {
+  return BP_CLK ? 1 : 0;
+}
+
+static inline void DAP_CONFIG_SWDIO_TMS_write(int value) {
+  BP_MOSI_LAT = value ? HIGH : LOW;
+  BP_MOSI_DIR = OUTPUT;
+}
+
+static inline int DAP_CONFIG_SWDIO_TMS_read(void) {
+  return BP_MOSI ? 1 : 0;
+}
+
+static inline void DAP_CONFIG_SWDIO_TMS_in(void) {
+  BP_MOSI_DIR = INPUT;
+}
+
+static inline void DAP_CONFIG_SWDIO_TMS_out(void) {
+  BP_MOSI_DIR = OUTPUT;
+}
+
+static inline void DAP_CONFIG_nRESET_write(int value) {
+  BP_AUX0_LAT = value ? HIGH : LOW;
+  BP_AUX0_DIR = OUTPUT;
+}
+
+static inline int DAP_CONFIG_nRESET_read(void) {
+  return BP_AUX0 ? 1 : 0;
+}
+
+/* JTAG signals are not connected in this personality. */
+static inline void DAP_CONFIG_TDI_write(int value) {
+  (void)value;
+}
+
+static inline void DAP_CONFIG_TDO_write(int value) {
+  (void)value;
+}
+
+static inline void DAP_CONFIG_nTRST_write(int value) {
+  (void)value;
+}
+
+static inline int DAP_CONFIG_TDI_read(void) {
+  return 0;
+}
+
+static inline int DAP_CONFIG_TDO_read(void) {
+  return 0;
+}
+
+static inline int DAP_CONFIG_nTRST_read(void) {
+  return 0;
+}
+
+/**
+ * @brief Samples the SWO input (MISO).
+ *
+ * Free-DAP does not call this; it is the pin hook for the SWO capture layer.
+ */
+static inline int BP_CMSIS_DAP_SWO_READ(void) {
+  return BP_MISO ? 1 : 0;
+}
+
+/*- Pin-state transitions ---------------------------------------------------*/
+
+static inline void bp_cmsis_dap_pins_release(void) {
+  BP_CLK_ODC = PUSH_PULL;
+  BP_MOSI_ODC = PUSH_PULL;
+  BP_AUX_ODC = PUSH_PULL;
+
+  BP_CLK_LAT = LOW;
+  BP_MOSI_LAT = LOW;
+  BP_AUX0_LAT = LOW;
+  BP_MISO_LAT = LOW;
+
+  BP_CLK_DIR = INPUT;
+  BP_MOSI_DIR = INPUT;
+  BP_AUX0_DIR = INPUT;
+  BP_MISO_DIR = INPUT;
+}
+
+static inline void DAP_CONFIG_SETUP(void) {
+  bp_cmsis_dap_pins_release();
+}
+
+static inline void DAP_CONFIG_DISCONNECT(void) {
+  bp_cmsis_dap_pins_release();
+}
+
+static inline void DAP_CONFIG_CONNECT_SWD(void) {
+  BP_CLK_ODC = PUSH_PULL;
+  BP_MOSI_ODC = PUSH_PULL;
+  BP_AUX_ODC = PUSH_PULL;
+
+  /* Set the latches before changing direction, then idle all outputs high. */
+  BP_CLK_LAT = HIGH;
+  BP_CLK_DIR = OUTPUT;
+
+  BP_MOSI_LAT = HIGH;
+  BP_MOSI_DIR = OUTPUT;
+
+  BP_AUX0_LAT = HIGH;
+  BP_AUX0_DIR = OUTPUT;
+
+  BP_MISO_DIR = INPUT;
+}
+
+/*- Optional Free-DAP hooks -------------------------------------------------*/
+
+static inline void bp_cmsis_dap_reset_target(void) {
+  BP_AUX0_LAT = LOW;
+  BP_AUX0_DIR = OUTPUT;
+  bp_delay_ms(BP_CMSIS_DAP_TIMING_RESET_PULSE_MS);
+
+  BP_AUX0_LAT = HIGH;
+  bp_delay_ms(BP_CMSIS_DAP_TIMING_RESET_SETTLE_MS);
+}
+
+#define DAP_CONFIG_RESET_TARGET_FN bp_cmsis_dap_reset_target
+
+static inline void DAP_CONFIG_LED(int index, int state) {
+  (void)index;
+  (void)state;
+}
+
+/*- Delay -------------------------------------------------------------------*/
+
+__attribute__((always_inline))
+static inline void DAP_CONFIG_DELAY(uint32_t cycles) {
+  while (cycles-- != 0U) {
+    __asm__ volatile("nop");
+  }
+}
+
+#endif /* !BP_CMSIS_DAP_DAP_CONFIG_H */
