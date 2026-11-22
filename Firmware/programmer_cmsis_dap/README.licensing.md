@@ -39,3 +39,12 @@ that compatibility list**.  A combined firmware image containing the GPLv3
 core and the existing CC BY 3.0 v4 USB stack should be reviewed before
 distribution, or the USB stack license must be resolved.  Keeping the SWD core
 Apache-2.0 avoids this issue.
+
+## GPLv3 image status
+
+Rebuilding the same sources does **not** make the image GPLv3-clean: the
+blocker is the license of the existing CC BY 3.0 v4 USB stack, not the build.
+To make the combined image GPLv3-clean, replace or relicense that USB stack
+(or obtain permission from its copyright holder).  This is a backlog item and
+does not block local building or testing.
+
