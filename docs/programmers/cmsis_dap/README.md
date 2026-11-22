@@ -9,10 +9,10 @@ SWJ/SWD sequences, no-target Transfer/Block, Execute/Queue, an exact 64-byte
 request and malformed-request rejection were exercised.  A request followed by
 idle exits after the five-minute budget (measured 295 s) and restores CDC.  The
 AVRISP-MKII `0x08` entry still enumerates `03EB:2104`.  A 1 MHz clock request
-measured **370.4 kHz** on the OWON scope (period 2.70 µs, high 1.70 µs, duty
-0.63); the 0xAA pattern decoded LSB-first.  SWD with a real target, SWO and the
-final idle value are pending.  The vendor exit restores CDC; its reply-flush
-fix is in the branch but not in the bench build.
+measured **357–370 kHz** on the OWON scope; a full 255-bit 0xAA burst has
+exactly 255 clocks, LSB-first bits and 0/3.5 V levels.  SWD with a real target,
+SWO and the final idle value are pending.  The vendor exit restores CDC; its
+reply-flush fix is in the branch but not in the bench build.
 
 **Applies to:** Bus Pirate **v4** only (`PIC24FJ256GB106`).  The v3 has no USB
 device port; a v3 build with the feature switch stops with a compile-time
@@ -182,9 +182,9 @@ CMSIS-DAP probe is attached.  The pyOCD path is not yet verified on hardware.
 - The vendor-exit reply flush: the branch waits for the IN packet to be read
   before restoring CDC; confirm after reflash.
 - SWD with a real target: IDCODE, DP/AP access, parity/ACK, flash programming.
-- Clock calibration: a 1 MHz request measured 370.4 kHz; the bit-loop overhead
-  dominates.  Decide whether 370 kHz is acceptable or optimize toward 1 MHz
-  with target ACK/timing validation.
+- Clock calibration: a 1 MHz request measured 357–370 kHz; the bit-loop
+  overhead dominates.  Decide whether ~360 kHz is acceptable or optimize toward
+  1 MHz with target ACK/timing validation.
 - nRESET and reset-target behavior on a real target.
 - SWCLK timing at 500 kHz and above; no rate is verified.
 - nRESET behaviour and SWO capture.

@@ -127,10 +127,12 @@ commands. JTAG, UART and vendor commands remain separate non-SWD features.
 - **Clock:** start at 500 kHz; target 1 MHz; `DAP_SWJ_Clock` maps the requested
   rate to the delay. Validate the pulse widths with a logic analyser before
   claiming a rate.
-- **Bench clock (2026-11-22, build `8bb9c8ba`, OWON VDS1022I):** a 1 MHz
-  request produced **370.4 kHz** SWCLK: period 2.70 µs, high 1.70 µs, duty
-  0.63.  The 0xAA pattern read back LSB-first (`0101…`).  The 1 MHz request is
-  not reached; 370 kHz is the current safe rate.  Calibrate or optimize the bit
+- **Bench clock (2026-11-22, build `8bb9c8ba`, OWON VDS1022I):** a full
+  255-bit 0xAA burst at a 1 MHz request measured **357.1 kHz** (period
+  2.80 µs, high 1.60 µs, low 1.00 µs, duty 0.62; 0/3.5 V levels).  An earlier
+  10 MS/s capture measured 370.4 kHz.  The full burst has exactly **255
+  clocks** and the bits are LSB-first (`0101…`).  The 1 MHz request is not
+  reached; ~360 kHz is the current safe rate.  Calibrate or optimize the bit
   loop only with a target for ACK/timing validation.
 - **Sequences:** line reset (at least 50 clocks with SWDIO high), JTAG-to-SWD
   (`0xE79E`), SWD-to-JTAG, dormant, multi-drop target selection, idle cycles.
@@ -285,10 +287,11 @@ Connect through OpenOCD or pyOCD; load, step, break, watch and reset.
   five-minute budget) and restores CDC.  The mechanism works; the final value
   is a product decision.  Five minutes is short for a GDB session; 30 minutes
   is the recommended compromise, with the vendor exit for immediate return.
-- **PASS (scope, OWON VDS1022I):** a 1 MHz `DAP_SWJ_Clock` request produced
-  **370.4 kHz** SWCLK (period 2.70 µs, high 1.70 µs, duty 0.63); the 0xAA
-  pattern decoded LSB-first.  The 1 MHz request is not reached; calibration is
-  a target-time bug fix, not new architecture.
+- **PASS (scope, OWON VDS1022I):** a full 255-bit 0xAA burst at a 1 MHz
+  request measured **357–370 kHz** (2.80 µs period, 1.60 µs high, 1.00 µs low,
+  0/3.5 V levels); exactly **255 clocks**; bits LSB-first (`0101…`).  The
+  1 MHz request is not reached; calibration is a target-time bug fix, not new
+  architecture.
 - **Pending:** SWD timing with a real target and SWO.
 
 ### Acceptance
