@@ -248,6 +248,21 @@ Connect through OpenOCD or pyOCD; load, step, break, watch and reset.
 - Regression: normal CDC boot, AVRISP-MKII personality, host `bp` tests, docs
   links.
 
+### Bench results (2026-11-22, v4 build `8bb9c8ba`)
+
+- **PASS:** normal CDC boot, banner and `HiZ>` prompt.
+- **PASS:** 20 × `0x00` → `BBIO1`.
+- **PASS:** `BBIO1` `0x0A` → `04D8:FB01` with product string
+  `Bus Pirate v4 CMSIS-DAP`; no CDC port while active.
+- **PASS:** after the 120 s startup timeout, CDC `04D8:FB00` returns and
+  `0x0F` answers `0x01` with the banner and `HiZ>` prompt.  This validates the
+  exit/restore path.
+- **PASS:** AVRISP-MKII `0x08` still enumerates `03EB:2104`; its 120 s startup
+  timeout restores CDC and the terminal.  Both personalities coexist in the
+  default image.
+- **Pending:** interface-string read-back and EP2 command flow (WinUSB
+  binding), idle/vendor exit with a real DAP request, SWD timing and targets.
+
 ### Acceptance
 
 The build is complete only when:

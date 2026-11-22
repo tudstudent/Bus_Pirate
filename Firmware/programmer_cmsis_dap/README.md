@@ -2,8 +2,9 @@
 
 **Status:** SWD core and USB bulk personality implemented as a runtime
 personality in the default v4 image; the core passes its host-native
-simulation.  No hardware validation has been performed, so USB enumeration,
-SWD timing and real-target operation are all pending.
+simulation.  The `BBIO1` `0x0A` entry, 120 s startup timeout, CDC restore and
+`0x0F` terminal return are bench-verified on a v4 (bench build `8bb9c8ba`).
+DAP command flow, SWD timing and target operation are pending.
 
 This directory contains the native CMSIS-DAP v2 personality for the Bus Pirate
 v4.  It is not a separate image: like AVRISP-MKII, it is entered from the
