@@ -303,8 +303,9 @@ Connect through OpenOCD or pyOCD; load, step, break, watch and reset.
   acquisition is discarded because it can precede the channel settings; that
   was the earlier line-reset misdecode.
 - **PASS:** `ResetTarget` blocks **20.4 ms** per call (10 ms low + 10 ms
-  settle).  The nRESET pulse is verified at the command and timing level; the
-  electrical scope capture needs CH2 moved from MOSI to AUX.
+  settle).  The CH2-on-AUX scope capture measures a **10.01 ms** low pulse at
+  0 V, a 3.44 V high, and 11.63 ms from release to the next request (10 ms
+  settle plus host gap).
 - **PASS with behaviour note:** `dev.reset()` re-enumerated the same DAP
   identity and the personality continued; it does not return to CDC.  The docs
   now say that a USB bus reset keeps the probe available; idle, vendor exit,
@@ -316,8 +317,8 @@ Connect through OpenOCD or pyOCD; load, step, break, watch and reset.
   including the vendor exit (`8000` reply, CDC restored).
 - **PASS:** OpenOCD 0.12.0 discovers the probe as `CMSIS-DAPv2` with atomic
   commands and FW 2.1.0; pyOCD 0.46.1 lists it.
-- **Pending:** the nRESET scope pulse (CH2 on AUX), SWD timing with a real
-  target, multi-drop with real DPs, OpenOCD/pyOCD target sessions, GDB and SWO.
+- **Pending:** SWD timing with a real target, multi-drop with real DPs,
+  OpenOCD/pyOCD target sessions, GDB and SWO.
 
 ### Acceptance
 

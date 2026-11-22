@@ -13,9 +13,10 @@ measured **357–370 kHz** on the OWON scope; the sweep is 500 k→250 k,
 250 k→156.25 k and 100 k→71.43 k.  A full 255-bit 0xAA burst has exactly 255
 clocks, LSB-first bits and 0/3.5 V levels.  The wire sequences are captured:
 line reset 56×high, JTAG-to-SWD `0xE79E`, dormant `0xE3BC`, and TARGETSEL with
-parity.  `ResetTarget` takes 20.4 ms (10 ms low + 10 ms settle); its scope pulse
-needs CH2 moved to AUX.  pyOCD 0.46.1 and OpenOCD 0.12.0 both discover the
-probe.  SWD with a real target, SWO and the final idle value are pending.
+parity.  `ResetTarget` takes 20.4 ms (10 ms low + 10 ms settle); the scope
+captures a 10.01 ms low pulse and 3.44 V high on AUX.  pyOCD 0.46.1 and
+OpenOCD 0.12.0 both discover the probe.  SWD with a real target, SWO and the
+final idle value are pending.
 
 **Applies to:** Bus Pirate **v4** only (`PIC24FJ256GB106`).  The v3 has no USB
 device port; a v3 build with the feature switch stops with a compile-time
@@ -201,9 +202,8 @@ imported Free-DAP core remains BSD-3-Clause.  See
 
 ## What is still pending
 
-- nRESET electrical pulse capture: move CH2 from MOSI (pin 1) to AUX (pin 5);
-  CH1 stays on CLK (pin 2) and GND stays on pin 12.  The command and 20.4 ms
-  timing are already verified.  No XM64 is needed.
+- nRESET electrical pulse: **PASS** — 10.01 ms low, 3.44 V high; release to the
+  next request 11.63 ms (10 ms settle + host gap).
 - SWD with a real target: IDCODE, DP/AP access, parity/ACK, flash programming,
   breakpoints, halt/resume.
 - SWO capture and multi-drop with real DPs.

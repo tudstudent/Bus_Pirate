@@ -1,9 +1,8 @@
 # CMSIS-DAP v4 no-target test battery
 
-**Status:** USB, lifecycle, host-discovery and wire-sequence tests pass without a
-target.  The nRESET pulse is verified at the command and timing level; its scope
-capture needs CH2 moved to AUX.  Target-dependent tests are listed at the end
-and cannot run until an ARM Cortex-M target is available.
+**Status:** USB, lifecycle, host-discovery, wire-sequence and nRESET-pulse tests
+pass without a target.  Target-dependent tests are listed at the end and
+cannot run until an ARM Cortex-M target is available.
 
 Bench: Bus Pirate v4, final image `aef50fcb` (WinUSB bound), OWON VDS1022I,
 no target.
@@ -14,6 +13,8 @@ no target.
   `04D8:FB01` with interface string `CMSIS-DAP`.
 - Scope: CH1 → CLK (header pin 2), CH2 → MOSI (pin 1), both grounds → GND
   (pin 12).  The VDS1022I is isolated; the grounds are mandatory.
+- nRESET capture: move CH2 to AUX (pin 5); CH1 stays on CLK and GND stays on
+  pin 12.  No XM64 is needed.
 - `pyusb` with WinUSB; `pyocd` 0.46.1 or later.
 - No target, no pull-ups, no target supply.
 
@@ -60,6 +61,7 @@ Result on `aef50fcb`: **40 passed, 0 failed** (including the vendor exit).
 | USB bus reset (`dev.reset()`) | Device reset OK; **re-enumerated as `04D8:FB01` and continued as DAP** — it does not return to CDC |
 | Interface deconfiguration | Not testable with the Windows WinUSB backend: `DEV.set_configuration(0)` and a raw `SET_CONFIGURATION 0` both return `NotImplementedError`.  The firmware path is the `usb_device_state` loop in `cmsis_dap.c`. |
 | `ResetTarget` duration | 20.4 ms per call — 10 ms nRESET low + 10 ms settle, measured three times |
+| `ResetTarget` electrical pulse | PASS — 10.01 ms low at 0 V, 3.44 V high; release-to-next-request 11.63 ms (10 ms settle + ~1.6 ms host gap) |
 
 The USB-reset behaviour is intentional for a debug probe and is now documented;
 the probe is expected to survive a host reset.  Use the idle budget, vendor
@@ -80,7 +82,7 @@ exit or a board reset to leave.
 | S01 | Full 255-bit 0xAA burst at 1 MHz request | PASS — 357.1 kHz, 255 clocks, LSB-first bits, 0/3.5 V |
 | S02 | Clock sweep: 100 k / 250 k / 500 k / 1 M requests | PASS — see the table below |
 | S03 | Line reset / JTAG-to-SWD / dormant / TARGETSEL on the wire | PASS — see the sequence table below |
-| S04 | nRESET/AUX pulse from `SWJ_Pins`/`ResetTarget` | command-level PASS; `ResetTarget` 20.4 ms; scope capture needs CH2 on AUX |
+| S04 | nRESET/AUX pulse from `SWJ_Pins`/`ResetTarget` | PASS — `ResetTarget` 10.01 ms low, 3.44 V high; scope CH2 on AUX |
 | S05 | SWDIO setup/hold at ~360 kHz | 1.2 µs setup / 1.5 µs hold (10 MS/s capture) |
 
 ### Wire sequences
@@ -115,8 +117,6 @@ For a first target, request 1 MHz for ~357 kHz or 500 kHz for ~250 kHz.
 
 ## Pending and target-dependent
 
-- nRESET/AUX electrical pulse capture: move CH2 from MOSI (pin 1) to AUX
-  (pin 5); CH1 stays on CLK (pin 2) and GND stays on pin 12.  No XM64 is needed.
 - Target tests: IDCODE, DP/AP access, ACK/WAIT/FAULT, parity, flash
   erase/program/verify, breakpoints, halt/resume, multi-drop with real DPs,
   SWO, OpenOCD/pyOCD/GDB sessions.
