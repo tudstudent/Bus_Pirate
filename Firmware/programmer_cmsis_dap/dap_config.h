@@ -54,8 +54,8 @@
  * sync:
  *
  *     delay = (DAP_CONFIG_DELAY_CONSTANT * 1000) / scaled_frequency
- *           = (2000 / SCALE * 1000) / (frequency / SCALE)
- *           = 2000000 / frequency
+ *           = (64000 * SCALE) / frequency
+ *           = 2048000 / frequency
  *
  * One DAP_CONFIG_DELAY() iteration is intended to be about four instruction
  * cycles (250 ns at FCY = 16 MHz), so 1 MHz gives two iterations per half
@@ -65,7 +65,8 @@
 #define BP_CMSIS_DAP_TIMING_CLOCK_SCALE 32U
 #define BP_CMSIS_DAP_TIMING_DELAY_CONSTANT 64UL
 #define BP_CMSIS_DAP_TIMING_MIN_SCALED_CLOCK 16U
-#define BP_CMSIS_DAP_TIMING_MAX_SCALED_CLOCK 32767U
+/* 1 MHz until the delay calibration is measured; higher requests clamp here. */
+#define BP_CMSIS_DAP_TIMING_MAX_SCALED_CLOCK 31250U
 
 /*
  * Conservative initial rate.  DAP_CONFIG_DEFAULT_CLOCK is the scaled value
@@ -77,9 +78,8 @@
 
 /*
  * Keep all requests on the slow (delay-counted) path.  The no-delay fast path
- * is compiled but not selected: 32768 is one above the largest scaled request
- * (32767), so no host request can select the uncalibrated fast path until it
- * is measured.
+ * is compiled but not selected: the clamp is 31250, so no host request can
+ * reach the uncalibrated fast path until it is measured.
  */
 #define BP_CMSIS_DAP_TIMING_FAST_CLOCK_HZ 32768UL
 
@@ -102,6 +102,7 @@
  */
 #define DAP_CONFIG_VENDOR_STR "Bus Pirate"
 #define DAP_CONFIG_PRODUCT_STR "Bus Pirate CMSIS-DAP"
+#define DAP_CONFIG_SER_NUM_STR "00000001"
 #define DAP_CONFIG_CMSIS_DAP_VER_STR "2.1.0"
 #define DAP_CONFIG_FW_VER_STR "9.0"
 

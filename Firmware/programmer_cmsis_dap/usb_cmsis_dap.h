@@ -68,9 +68,9 @@ void usb_cmsis_dap_restore_cdc(void);
 /**
  * @brief Receive one complete request.
  *
- * Packets are accumulated until a short packet or a ZLP terminates the
- * transfer.  An oversized request is drained through its terminator before
- * USB_CMSIS_DAP_READ_OVERSIZE is returned.
+ * One bulk OUT packet is one complete CMSIS-DAP request: a full 64-byte packet
+ * is not continued.  A zero-length packet is returned with @p length set to
+ * zero and is ignored by the caller.
  *
  * @param[out] buffer destination for up to @p capacity request bytes.
  * @param[in] capacity destination size in bytes.
@@ -84,13 +84,14 @@ usb_cmsis_dap_read_result_t usb_cmsis_dap_read_request(
 /**
  * @brief Send one complete response.
  *
- * The response is split into 64-byte packets.  A response whose length is an
- * exact multiple of 64 is terminated with a ZLP.
+ * The response must fit in one 64-byte packet; it is sent as one transfer with
+ * no ZLP.  The DAP packet size is 64.
  *
  * @param[in] buffer response bytes.
  * @param[in] length number of response bytes.
  *
- * @return true when the whole response was queued; false on link loss.
+ * @return true when the response was queued; false for an oversized response
+ *         or link loss.
  */
 bool usb_cmsis_dap_send_response(const uint8_t *buffer, uint16_t length);
 

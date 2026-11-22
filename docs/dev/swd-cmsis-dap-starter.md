@@ -58,7 +58,8 @@ CMSIS-DAP v2 protocol  (the contract)
 ## Next steps
 
 1. Measure SWCLK/SWDIO timing and the real clock ceiling on the v4.
-2. Validate USB enumeration, descriptors, EP2 bulk framing and ZLP boundaries.
+2. Validate the final USB descriptors and one-packet EP2 request/response
+   framing.
 3. Run OpenOCD and pyOCD against the RP2040 multi-drop target and the STM32
    single-drop targets.
 4. Add and validate the SWO trace layer.

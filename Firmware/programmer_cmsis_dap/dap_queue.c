@@ -200,7 +200,7 @@ static int dap_queue_request_length(const uint8_t *req, int avail, int depth) {
     if (avail < 5) {
       return 0;
     }
-    count = req[2] | (req[3] << 8);
+    count = (int)((uint32_t)req[2] | ((uint32_t)req[3] << 8));
     total = 5;
     if ((req[4] & DAP_TRANSFER_RNW) == 0) {
       if (count > (avail - total) / 4) {
@@ -237,6 +237,10 @@ static int dap_queue_request_length(const uint8_t *req, int avail, int depth) {
      */
     return 1;
   }
+}
+
+int dap_expected_request_length(const uint8_t *req, int avail) {
+  return dap_queue_request_length(req, avail, 0);
 }
 
 /*- Execution ---------------------------------------------------------------*/
@@ -304,7 +308,7 @@ static int dap_queue_run_block(const uint8_t *req, int req_len, int count,
     offset += size;
 
     if (dap_is_buf_error()) {
-      break;
+      return -1;
     }
   }
 

@@ -40,6 +40,14 @@
 #define DAP_QUEUE_MAX_DEPTH 2
 
 /**
+ * @brief Returns the request length of one CMSIS-DAP command in @p req.
+ *
+ * The returned length includes the command ID.  Zero means the command is
+ * truncated or cannot be delimited; one means a one-byte/unknown command.
+ */
+int dap_expected_request_length(const uint8_t *req, int avail);
+
+/**
  * @brief Handles one DAP_QueueCommands (0x7E) or DAP_ExecuteCommands (0x7F)
  *        packet.
  *

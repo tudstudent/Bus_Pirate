@@ -71,9 +71,8 @@ trace.
 Free-DAP stores the requested SWD frequency in a plain `int`, which is 16 bits
 on XC16.  The wrapper scales `DAP_SWJ_Clock` by 32 and compensates with the
 delay constant so the requested rate remains the actual target; the default
-scaled value (31250) corresponds to about 1 MHz.  The 16-bit scaling also caps
-representable requests at about 1.048 MHz, so a higher `adapter speed` runs at
-that ceiling until the scheme is revisited.
+scaled value (31250) corresponds to 1 MHz.  Requests above 1 MHz clamp to that
+rate until the delay calibration is measured.
 
 `DAP_Delay` and the `DAP_SWJ_Pins` wait are handled by the wrapper in
 microseconds with `bp_delay_us()`, so they are independent of the SWD clock
@@ -93,17 +92,18 @@ response: [0x7F, NumCmd, command responses...]
 ```
 
 `DAP_QueueCommands` (0x7E) and `DAP_ExecuteCommands` (0x7F) each carry one
-complete atomic block and are answered in the same request/response exchange.
-No command state is carried between USB packets; a host pipelines the 0x7E
-packets and reads the responses in order.  The atomic-command capability bit is
-reported in `DAP_Info(Capabilities)`.
+complete block and are answered in the same request/response exchange.
+0x7F is the strict atomic form used by OpenOCD and pyOCD; 0x7E packets are
+executed in the order they arrive, matching the CMSIS-DAP reference firmware.
+The atomic-command capability bit is reported in `DAP_Info(Capabilities)`.
 
 ## USB transport
 
 The personality enumerates as a vendor-class device at `04D8:FB01` with one
-bulk OUT and one bulk IN endpoint on EP2, 64-byte packets.  A request is
-accumulated until a short packet or ZLP; a response that is an exact multiple
-of 64 bytes ends with a ZLP.  Re-enumeration follows the AVRISP-MKII path.
+bulk OUT and one bulk IN endpoint on EP2, 64-byte packets and a `CMSIS-DAP`
+interface string.  One bulk packet is one request, up to 64 bytes; the response
+is one packet of up to 64 bytes.  No ZLP terminator is used, and a stray ZLP is
+ignored.  Re-enumeration follows the AVRISP-MKII path.
 
 ## Tests
 
@@ -127,6 +127,10 @@ not part of the personality.
 ## Not done here
 
 - SWO capture and Manchester/UART trace.
+- A 256-bit `DAP_SWJ_Sequence` (`Count = 0`) clocks nothing in the imported
+  Free-DAP core; standard 64/136/224-bit sequences are unaffected.
+- `DAP_TransferAbort` is accepted without a reply but cannot preempt the
+  synchronous transfer already executing.
 - Any hardware timing, signal-integrity or real-target validation.
 - OpenOCD/pyOCD/GDB sessions, multi-drop hardware validation and regression of
   the default image and AVRISP-MKII build on hardware.

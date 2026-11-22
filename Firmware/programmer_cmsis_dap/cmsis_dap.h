@@ -20,10 +20,11 @@
 /**
  * Response buffer size.
  *
- * A request is limited to DAP_CORE_REQUEST_MAX (64 bytes), but a queued or
- * atomic command block can produce a much larger response.
+ * One CMSIS-DAP response must fit in one 64-byte packet.  A longer response
+ * would leave bytes queued on the IN endpoint while the host reads exactly the
+ * negotiated packet size, desynchronising the next command.
  */
-#define CMSIS_DAP_RESPONSE_SIZE 512
+#define CMSIS_DAP_RESPONSE_SIZE 64
 
 /**
  * @brief Initialise and run the CMSIS-DAP personality.

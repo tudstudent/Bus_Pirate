@@ -1,9 +1,11 @@
 # CMSIS-DAP v2 SWD probe
 
 **Status: hardware validation pending.** The USB transport, descriptors and
-build integration are implemented and compile for the v4.  No board has yet
-been used to verify enumeration, the SWD electrical layer, timing, SWO or
-target operation.  Do not treat any host command here as bench-tested.
+build integration are implemented and compile for the v4.  A blind flash of an
+early image enumerated as `04D8:FB01` with the product string
+`Bus Pirate v4 CMSIS-DAP`; the final descriptor set, EP2 bulk command flow, SWD
+electrical layer, timing, SWO and target operation are not yet verified.  Do
+not treat any host command here as bench-tested.
 
 **Applies to:** Bus Pirate **v4** only (`PIC24FJ256GB106`).  The v3 has no USB
 device port; a v3 build with the feature switch stops with a compile-time
@@ -54,33 +56,30 @@ request framing around that interface.
 | Serial string | `00000001` |
 | `bcdUSB` / `bcdDevice` | `2.00` / `2.00` |
 | Device class | `0x00` (class defined at the interface) |
-| Interface | one vendor-specific interface, class `0xFF`, subclass/protocol `0` |
+| Interface | one vendor-specific interface, class `0xFF`, subclass/protocol `0`, string `CMSIS-DAP` |
 | Endpoints | EP2 OUT `0x02` and EP2 IN `0x82`, bulk, 64-byte packets |
-| Power | bus powered, 100 mA requested |
+| Power | bus powered, 200 mA requested |
 | DAP packet size | 64 bytes, reported by the DAP core through `DAP_Info` |
 
-The VID is the Bus Pirate's existing registered VID.  `0xFB01` is the assigned
-PID for this personality; the CDC image uses `0xFB00`.  No other PID is used by
-this build.
+The VID is the Bus Pirate's existing registered VID.  `0xFB01` is the candidate
+PID for this personality; the CDC image uses `0xFB00`.  Confirm the final PID
+before release; no other PID is used by this build.
 
 ## Request framing
 
-- One request is accumulated from bulk OUT packets until a **short packet**
-  (less than 64 bytes) or a **ZLP** terminates it.  A request that is an exact
-  multiple of 64 bytes is therefore terminated by the host with a ZLP.
+- One bulk OUT packet is one request.  A full 64-byte packet is a complete
+  request; a shorter packet is also complete.  No ZLP terminator is required.
 - The complete request is handed to `dap_core_process()`; the transport does
   not interpret CMSIS-DAP commands.
-- The response is split into 64-byte packets.  A response whose length is an
-  exact multiple of 64 ends with a ZLP; a short tail is sent as its own packet.
-- The personality accepts the DAP core's 64-byte request packet size and keeps
-  a 512-byte response buffer for queued/atomic command blocks.  An oversized or
-  malformed request is drained through its terminator and answered with the
-  single-byte CMSIS-DAP error response `0xFF`.
+- The response is one bulk IN packet of up to 64 bytes.  A response that would
+  exceed the DAP packet size is rejected with the single-byte error response
+  `0xFF` instead of being fragmented.
+- A truncated command is rejected with `0xFF` before the command handler runs.
 - A bare ZLP with no request bytes is ignored, not dispatched.
 - A USB bus reset or deconfiguration reloads the same DAP descriptors and
   re-enumerates as `04D8:FB01`.
-- If the DAP core reports a start failure, the firmware releases the board and
-  restores the default CDC device instead of leaving endpoint 2 unarmed.
+- If the DAP core cannot start, the firmware releases the board and restores
+  the default CDC device instead of leaving endpoint 2 unarmed.
 
 ## Wiring
 
@@ -135,9 +134,9 @@ pyocd flash -t stm32f103rc application.hex
 pyocd gdbserver -t stm32f103rc
 ```
 
-pyOCD uses its CMSIS-DAP v2 bulk path automatically when the probe reports
-CMSIS-DAP v2.  Choose the probe with `--uid` if more than one CMSIS-DAP probe
-is attached.
+pyOCD's CMSIS-DAP v2 matcher uses the interface string `CMSIS-DAP`, which the
+descriptor set now provides.  Choose the probe with `--uid` if more than one
+CMSIS-DAP probe is attached.  The pyOCD path is not yet verified on hardware.
 
 ### Host drivers (not validated)
 
@@ -149,7 +148,9 @@ is attached.
 
 ## What is still pending
 
-- USB enumeration, descriptor read-back and EP2 bulk framing on real hardware.
+- Final descriptor read-back (interface string, 200 mA) and EP2 bulk command
+  flow on real hardware.  The first image enumerated correctly as `04D8:FB01`
+  with the expected product string.
 - SWD line reset, JTAG-to-SWD, IDCODE, DP/AP access, parity and turnaround.
 - SWCLK timing at 500 kHz and above; no rate is verified.
 - nRESET behaviour and SWO capture.

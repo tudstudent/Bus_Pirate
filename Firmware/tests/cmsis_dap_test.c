@@ -355,6 +355,32 @@ static void test_swd_sequence(void) {
   CHECK(sim_parity_errors() == 0);
 }
 
+static void test_malformed_requests(void) {
+  const uint8_t short_info[] = {0x00};
+  const uint8_t short_clock[] = {0x11, 0x00, 0x00};
+  const uint8_t short_abort[] = {0x08, 0x00};
+  const uint8_t huge_block[] = {0x06, 0x00, 0xFE, 0x7F, 0x0F};
+  int size;
+
+  begin_test();
+
+  size = dap_core_process(short_info, (int)sizeof(short_info), response,
+                          (int)sizeof(response));
+  CHECK(size == -1);
+
+  size = dap_core_process(short_clock, (int)sizeof(short_clock), response,
+                          (int)sizeof(response));
+  CHECK(size == -1);
+
+  size = dap_core_process(short_abort, (int)sizeof(short_abort), response,
+                          (int)sizeof(response));
+  CHECK(size == -1);
+
+  size = dap_core_process(huge_block, (int)sizeof(huge_block), response,
+                          (int)sizeof(response));
+  CHECK(size == -1);
+}
+
 static void test_queued_commands(void) {
   const uint8_t queue_first[] = {0x7E, 0x02, 0x12, 0x10, 0x33,
                                  0xCC, 0x09, 0x01, 0x00};
@@ -424,6 +450,7 @@ int main(void) {
   test_transfer_block();
   test_swj_sequence();
   test_swd_sequence();
+  test_malformed_requests();
   test_queued_commands();
 
   if (failures != 0) {

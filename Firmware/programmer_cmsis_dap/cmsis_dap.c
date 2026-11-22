@@ -3,10 +3,9 @@
  *
  * @brief CMSIS-DAP v2 personality - entry point and request framing.
  *
- * A request is accumulated from bulk OUT packets until a short packet or a
- * ZLP completes it.  The complete request is passed to the DAP core and the
- * complete response is sent as 64-byte packets, with a trailing ZLP when the
- * response length is an exact multiple of 64.
+ * One bulk OUT packet is one complete request (up to 64 bytes).  The request is
+ * passed to the DAP core and one response packet of up to 64 bytes is sent
+ * back; no ZLP terminator is used.
  *
  * CMSIS-DAP v2 is an opt-in v4 build; the default CDC image does not include
  * this file.
@@ -77,8 +76,8 @@ void cmsis_dap_enter(void) {
     }
 
     if (result == USB_CMSIS_DAP_READ_OVERSIZE || request_length == 0) {
-      /* Drain-only ZLPs are not requests; oversized requests get the
-         CMSIS-DAP invalid-command response. */
+      /* A ZLP is not a request; an oversized packet gets the invalid-command
+         reply. */
       if (result == USB_CMSIS_DAP_READ_OK) {
         continue;
       }
@@ -100,7 +99,11 @@ void cmsis_dap_enter(void) {
 
     if (!usb_cmsis_dap_send_response(cmsis_dap_response_buffer,
                                      (uint16_t)response_length)) {
-      /* The next loop pass observes the dropped link state. */
+      /* Drop the stale IN packet and re-enumerate instead of letting the next
+         response arrive out of order. */
+      while (!usb_cmsis_dap_restart()) {
+        bp_delay_ms(100);
+      }
     }
   }
 }

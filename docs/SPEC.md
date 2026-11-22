@@ -99,7 +99,7 @@ XSVF player — are entered from the binary layer; see §6.
 | Function | v3 | v4 | Notes | Docs |
 |---|---|---|---|---|
 | USB personality (CMSIS-DAP v2 bulk / SWD) | - | x | opt-in `CMSIS_DAP=1` build; OpenOCD/pyOCD/GDB; hardware validation pending | ✓ [programmers/cmsis_dap/](programmers/cmsis_dap/README.md) |
-| · SWD debug and flash transport | - | x | Free-DAP core; full v2.1 atomic commands; SWO trace pending | ✓ |
+| · SWD debug and flash transport | - | x | Free-DAP core; atomic 0x7F; 0x7E packet-ordered like the reference; SWO trace pending | ✓ |
 | · multi-drop / dormant-to-SWD | - | x | command path present; hardware validation pending | ✓ |
 
 ## 4. Logic analyzer — SUMP

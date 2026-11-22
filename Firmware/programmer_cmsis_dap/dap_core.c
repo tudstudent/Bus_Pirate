@@ -30,8 +30,13 @@ enum {
   DAP_CMD_DELAY = 0x09,
   DAP_CMD_SWJ_PINS = 0x10,
   DAP_CMD_SWJ_CLOCK = 0x11,
+  DAP_CMD_TRANSFER_BLOCK = 0x06,
   DAP_CMD_QUEUE = 0x7E,
   DAP_CMD_EXECUTE = 0x7F,
+};
+
+enum {
+  DAP_TRANSFER_RNW = 1 << 1,
 };
 
 enum {
@@ -95,7 +100,8 @@ static int dap_core_delay(const uint8_t *req, int req_len, uint8_t *resp,
     return -1;
   }
 
-  microseconds = (uint16_t)(req[1] | (req[2] << 8));
+  microseconds =
+      (uint16_t)((uint32_t)req[1] | ((uint32_t)req[2] << 8));
   DAP_CONFIG_DELAY_US(microseconds);
 
   resp[0] = DAP_CMD_DELAY;
@@ -189,15 +195,37 @@ int dap_internal_process_one(uint8_t *req, int req_len, uint8_t *resp,
     return dap_core_swj_pins(req, req_len, resp, resp_max);
 
   case DAP_CMD_SWJ_CLOCK:
-    if (req_len >= 5) {
-      if (dap_core_read_le32(req + 1) == 0) {
-        resp[0] = DAP_CMD_SWJ_CLOCK;
-        resp[1] = 0xFF;
-        return 2;
+    if (req_len < 5) {
+      return -1;
+    }
+    if (dap_core_read_le32(req + 1) == 0) {
+      resp[0] = DAP_CMD_SWJ_CLOCK;
+      resp[1] = 0xFF;
+      return 2;
+    }
+    dap_core_scale_clock(req);
+    break;
+
+  case DAP_CMD_TRANSFER_BLOCK: {
+    uint32_t count;
+    int max_words;
+
+    if (req_len < 5) {
+      return -1;
+    }
+    count = (uint32_t)req[2] | ((uint32_t)req[3] << 8);
+
+    if ((req[4] & DAP_TRANSFER_RNW) != 0) {
+      /* Response: [command, count lo, count hi, status, data...]. */
+      max_words = (resp_max > 4) ? (resp_max - 4) / 4 : 0;
+      if (count > (uint32_t)max_words) {
+        return -1;
       }
-      dap_core_scale_clock(req);
+    } else if (count > (uint32_t)((req_len - 5) / 4)) {
+      return -1;
     }
     break;
+  }
 
   default:
     break;
@@ -251,6 +279,17 @@ int dap_core_process(const uint8_t *req, int req_len, uint8_t *resp,
   }
 
   /*
+   * Reject a truncated command before Free-DAP reads past the request.  Extra
+   * trailing bytes are ignored by the command handlers.
+   */
+  {
+    int expected = dap_expected_request_length(dap_core_request, req_len);
+    if (expected <= 0 || expected > req_len) {
+      return -1;
+    }
+  }
+
+  /*
    * Free-DAP treats TransferAbort outside the normal request queue.  A
    * synchronous core has no transfer in flight, so there is no response.
    */
@@ -260,6 +299,9 @@ int dap_core_process(const uint8_t *req, int req_len, uint8_t *resp,
 
   added = dap_internal_process_one(dap_core_request, req_len, resp, resp_max);
   if (added <= 0) {
+    return -1;
+  }
+  if (dap_is_buf_error()) {
     return -1;
   }
 

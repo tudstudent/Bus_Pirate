@@ -100,8 +100,9 @@ commands. JTAG, UART and vendor commands remain separate non-SWD features.
 - **Class:** vendor-specific, CMSIS-DAP v2 bulk. No HID interface.
 - **Endpoints:** one bulk OUT and one bulk IN; 64-byte full-speed packets;
   DAP packet size from `DAP_Info`.
-- **Framing:** a complete request is buffered through its short packet or ZLP;
-  replies that are an exact packet multiple end with a ZLP.
+- **Framing:** one 64-byte bulk packet is one complete DAP request; a short
+  packet is also complete.  The response is one packet of up to 64 bytes.  No
+  ZLP terminator is used; a stray ZLP is ignored.
 - **Descriptors:** CMSIS-DAP product string, serial number, capabilities; a
   dedicated PID under the Bus Pirate VID. Candidate `0x04D8:0xFB01`; confirm
   the final value before release.
@@ -109,8 +110,9 @@ commands. JTAG, UART and vendor commands remain separate non-SWD features.
   The default CDC image and the CMSIS-DAP personality are separate builds.
 - **Host drivers:** WinUSB/libusb on Windows, usbfs/libusb on Linux. OpenOCD
   and pyOCD already support CMSIS-DAP v2 bulk.
-- **Recovery:** malformed or oversized requests return a defined error; a
-  host-held reset is bounded; pins are released on disconnect.
+- **Recovery:** truncated requests return `0xFF`; attach attempts are bounded
+  and the personality keeps retrying while the host holds reset; pins are
+  released on disconnect.
 
 ## 6. SWD physical layer
 
@@ -216,7 +218,7 @@ Connect through OpenOCD or pyOCD; load, step, break, watch and reset.
 
 ### Native
 
-- DAP framing: every command in §4, packet boundaries, ZLP, short reads.
+- DAP framing: every command in §4, one-packet requests, short reads.
 - SWD bit-level: line reset, JTAG-to-SWD, parity, ACK, turnaround, posted
   reads, block transfers, abort.
 - SWO: UART and Manchester decode, ring buffer, overflow, start/stop.

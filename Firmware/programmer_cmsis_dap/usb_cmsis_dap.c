@@ -65,7 +65,7 @@ static ROMPTR const unsigned char cmsis_dap_config_descriptor[] = {
     1u,                          /* bConfigurationValue */
     0u,                          /* iConfiguration */
     0x80,                        /* bmAttributes (bus powered) */
-    0x32,                        /* bMaxPower (100 mA) */
+    0x64,                        /* bMaxPower (200 mA) */
 
     0x09,                        /* bLength */
     4u,                          /* bDescriptorType (Interface) */
@@ -75,7 +75,7 @@ static ROMPTR const unsigned char cmsis_dap_config_descriptor[] = {
     0xFF,                        /* bInterfaceClass (vendor specific) */
     0x00,                        /* bInterfaceSubClass */
     0x00,                        /* bInterfaceProtocol */
-    0u,                          /* iInterface */
+    4u,                          /* iInterface ("CMSIS-DAP") */
 
     0x07,                        /* bLength */
     5u,                          /* bDescriptorType (Endpoint) */
@@ -103,10 +103,12 @@ static ROMPTR const unsigned char cmsis_dap_string_descriptors[] = {
     48, 3u, 'B', 0, 'u', 0, 's', 0, ' ', 0, 'P', 0, 'i', 0, 'r', 0, 'a', 0,
            't', 0, 'e', 0, ' ', 0, 'v', 0, '4', 0, ' ', 0, 'C', 0, 'M', 0,
            'S', 0, 'I', 0, 'S', 0, '-', 0, 'D', 0, 'A', 0, 'P', 0,
-    18, 3u, '0', 0, '0', 0, '0', 0, '0', 0, '0', 0, '0', 0, '0', 0, '1', 0
+    18, 3u, '0', 0, '0', 0, '0', 0, '0', 0, '0', 0, '0', 0, '0', 0, '1', 0,
+    20, 3u, 'C', 0, 'M', 0, 'S', 0, 'I', 0, 'S', 0, '-', 0, 'D', 0, 'A', 0,
+           'P', 0
 };
 
-#define CMSIS_DAP_NUM_STRINGS 4
+#define CMSIS_DAP_NUM_STRINGS 5
 
 static uint8_t cmsis_dap_usb_out_buffer[USB_CMSIS_DAP_PACKET_SIZE];
 static uint8_t cmsis_dap_usb_in_buffer[USB_CMSIS_DAP_PACKET_SIZE];
@@ -218,65 +220,36 @@ static bool usb_cmsis_dap_send_packet(const uint8_t *buffer,
 }
 
 bool usb_cmsis_dap_send_response(const uint8_t *buffer, uint16_t length) {
-  uint16_t position = 0;
-
-  while ((length - position) >= USB_CMSIS_DAP_PACKET_SIZE) {
-    if (!usb_cmsis_dap_send_packet(&buffer[position],
-                                   USB_CMSIS_DAP_PACKET_SIZE)) {
-      return false;
-    }
-    position += USB_CMSIS_DAP_PACKET_SIZE;
+  if (length == 0) {
+    return true;
   }
 
-  if (length > position) {
-    if (!usb_cmsis_dap_send_packet(&buffer[position], length - position)) {
-      return false;
-    }
+  if (length > USB_CMSIS_DAP_PACKET_SIZE) {
+    return false;
   }
 
-  /* Terminate transfers that are an exact packet multiple with a ZLP. */
-  if (length && ((length % USB_CMSIS_DAP_PACKET_SIZE) == 0)) {
-    if (!usb_cmsis_dap_send_packet(&buffer[position], 0)) {
-      return false;
-    }
-  }
-
-  return true;
+  return usb_cmsis_dap_send_packet(buffer, length);
 }
 
 usb_cmsis_dap_read_result_t usb_cmsis_dap_read_request(
     uint8_t *buffer, uint16_t capacity, uint16_t *length) {
-  uint16_t total = 0;
-  bool oversize = false;
+  uint16_t packet_length;
 
   *length = 0;
-  for (;;) {
-    uint16_t packet_length;
-
-    if (!usb_cmsis_dap_wait_packet()) {
-      return USB_CMSIS_DAP_READ_LINK_LOST;
-    }
-
-    packet_length = cmsis_dap_ep_out_length;
-    if (packet_length > USB_CMSIS_DAP_PACKET_SIZE) {
-      oversize = true;
-    } else if (!oversize && packet_length <= (uint16_t)(capacity - total)) {
-      memcpy(&buffer[total], cmsis_dap_usb_out_buffer, packet_length);
-      total += packet_length;
-    } else if (packet_length != 0) {
-      oversize = true;
-    }
-
-    usb_cmsis_dap_release_packet();
-
-    if (packet_length < USB_CMSIS_DAP_PACKET_SIZE) {
-      if (oversize) {
-        return USB_CMSIS_DAP_READ_OVERSIZE;
-      }
-      *length = total;
-      return USB_CMSIS_DAP_READ_OK;
-    }
+  if (!usb_cmsis_dap_wait_packet()) {
+    return USB_CMSIS_DAP_READ_LINK_LOST;
   }
+
+  packet_length = cmsis_dap_ep_out_length;
+  if (packet_length > capacity) {
+    usb_cmsis_dap_release_packet();
+    return USB_CMSIS_DAP_READ_OVERSIZE;
+  }
+
+  memcpy(buffer, cmsis_dap_usb_out_buffer, packet_length);
+  *length = packet_length;
+  usb_cmsis_dap_release_packet();
+  return USB_CMSIS_DAP_READ_OK;
 }
 
 static void usb_cmsis_dap_detach(void) {
