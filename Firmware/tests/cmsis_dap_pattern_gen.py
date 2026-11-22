@@ -8,6 +8,7 @@ import time
 BP_PORT = "COM6"
 BP_DLL = r"C:\Users\jschl\dev\chipwhisperer\.venv\Lib\site-packages\libusb_package"
 GO = r"C:\Users\jschl\AppData\Local\Temp\opencode\scope_go"
+CLOCK = int(os.environ.get("DAP_CLOCK", "1000000"))
 
 os.environ["PATH"] = BP_DLL + os.pathsep + os.environ["PATH"]
 if hasattr(os, "add_dll_directory"):
@@ -56,11 +57,18 @@ usb.util.claim_interface(bp, intf.bInterfaceNumber)
 ep_out = usb.util.find_descriptor(intf, custom_match=lambda e: usb.util.endpoint_direction(e.bEndpointAddress) == usb.util.ENDPOINT_OUT)
 ep_in = usb.util.find_descriptor(intf, custom_match=lambda e: usb.util.endpoint_direction(e.bEndpointAddress) == usb.util.ENDPOINT_IN)
 
-# 255 bits of 0xAA: 255 clocks at the requested 1 MHz.
+# 255 bits of 0xAA: 255 clocks at the requested rate.
 REQ = bytes([0x12, 255] + [0xAA] * 32)
 if os.path.exists(GO):
     os.remove(GO)
-print("GEN READY", flush=True)
+print("GEN READY clock", CLOCK, flush=True)
+
+# Select SWD and the requested clock before the scope is armed.
+bp.write(ep_out, b"\x02\x01", timeout=1000)
+bp.read(ep_in, 64, timeout=1000)
+bp.write(ep_out, bytes([0x11]) + CLOCK.to_bytes(4, "little"), timeout=1000)
+print("CLOCK RESP", bytes(bp.read(ep_in, 64, timeout=1000)).hex(), flush=True)
+
 open(GO, "w").close()
 
 start = time.time()

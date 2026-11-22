@@ -70,19 +70,27 @@ exit or a board reset to leave.
 | ID | Test | Result |
 |---|---|---|
 | S01 | Full 255-bit 0xAA burst at 1 MHz request | PASS — 357.1 kHz, 255 clocks, LSB-first bits, 0/3.5 V |
-| S02 | Clock sweep: 100 k / 250 k / 500 k requests | pending |
+| S02 | Clock sweep: 100 k / 250 k / 500 k / 1 M requests | PASS — see the table below |
 | S03 | Line reset / JTAG-to-SWD / dormant / TARGETSEL on the wire | command-level PASS; scope decode pending |
 | S04 | nRESET/AUX pulse from `SWJ_Pins`/`ResetTarget` | command-level PASS; scope capture pending |
 | S05 | SWDIO setup/hold at ~360 kHz | 1.2 µs setup / 1.5 µs hold (10 MS/s capture) |
 
-A 1 MHz request produces 357–370 kHz.  The C bit-loop overhead dominates; this
-is a calibration item, not a protocol failure.  Use ~300–360 kHz for the first
-target.
+| Requested | Measured | Period | High / low | Duty |
+|---:|---:|---:|---:|---:|
+| 1,000,000 Hz | **357.1 kHz** | 2.80 µs | 1.60 / 1.00 µs | 0.62 |
+| 500,000 Hz | **250.0 kHz** | 4.00 µs | 2.40 / 1.60 µs | 0.60 |
+| 250,000 Hz | **156.25 kHz** | 6.40 µs | 3.60 / 2.80 µs | 0.56 |
+| 100,000 Hz | **71.43 kHz** | 14.0 µs | 7.40 / 6.60 µs | 0.53 |
+
+The bit pattern is LSB-first 0xAA at every rate.  The requested rate is not the
+actual rate: the GPIO bit-loop overhead is about 1.6 µs per period plus about
+0.62 µs per delay step.  The maximum with the current 1 MHz clamp is ~357 kHz.
+For a first target, request 1 MHz for ~357 kHz or 500 kHz for ~250 kHz.
 
 ## Pending and target-dependent
 
 - Reflash the branch image and confirm the vendor-exit reply flush.
-- Complete the clock sweep and the sequence/nRESET scope captures.
+- Complete the sequence/nRESET scope captures.
 - OpenOCD discovery.
 - Target tests: IDCODE, DP/AP access, ACK/WAIT/FAULT, parity, flash
   erase/program/verify, breakpoints, halt/resume, multi-drop with real DPs,

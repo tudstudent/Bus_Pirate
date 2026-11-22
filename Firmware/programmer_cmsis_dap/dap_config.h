@@ -51,9 +51,9 @@
  * One DAP_CONFIG_DELAY() iteration is intended to be about four instruction
  * cycles (250 ns at FCY = 16 MHz), so 1 MHz gives two iterations per half
  * period.  All of this is a bench-calibration starting point, not a measured
- * timing guarantee.  Bench: a 1 MHz request produced 357-370 kHz (2.8 us
- * period, 1.6 us high) with a full 255-bit 0xAA burst; the GPIO bit-loop
- * overhead dominates, so the requested rate is not reached yet.
+ * timing guarantee.  Bench: 1 MHz->357-370 kHz, 500 kHz->250 kHz, 250 kHz->
+ * 156.25 kHz, 100 kHz->71.43 kHz; the GPIO bit-loop overhead dominates, so
+ * the requested rate is not reached yet.
  */
 #define BP_CMSIS_DAP_TIMING_CLOCK_SCALE 32U
 #define BP_CMSIS_DAP_TIMING_DELAY_CONSTANT 64UL

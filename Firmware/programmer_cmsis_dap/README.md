@@ -107,10 +107,10 @@ scaling.  All constants are in the `BP_CMSIS_DAP_TIMING_*` block in
 `dap_config.h`.
 
 Timing is a conservative starting point, not a calibration.  The requested SWD
-rate and pulse widths are bench-pending.  Scope measurements at a 1 MHz request
-gave 357–370 kHz (2.8 µs period, 1.6 µs high), with a full 255-bit 0xAA burst
-and LSB-first bits; the bit-loop overhead dominates and 1 MHz is not reached
-yet.
+rate and pulse widths are bench-pending.  Scope measurements: 1 MHz→357–370 kHz,
+500 kHz→250 kHz, 250 kHz→156.25 kHz and 100 kHz→71.43 kHz.  A full 255-bit 0xAA
+burst has 255 clocks and LSB-first bits; the bit-loop overhead dominates and
+1 MHz is not reached yet.
 
 ## Atomic commands
 

@@ -124,16 +124,20 @@ commands. JTAG, UART and vendor commands remain separate non-SWD features.
   GND, 3.3 V target reference. SWO = `MISO` or `AUX` (input).
 - **Direction:** SWDIO is push-pull, bidirectional; the PIC24 pin switches
   between output and input with a turnaround. It is not open-drain.
-- **Clock:** start at 500 kHz; target 1 MHz; `DAP_SWJ_Clock` maps the requested
-  rate to the delay. Validate the pulse widths with a logic analyser before
-  claiming a rate.
+- **Clock:** request 1 MHz for about 357 kHz or 500 kHz for about 250 kHz; the
+  requested rate is not the actual rate.  `DAP_SWJ_Clock` maps the request to
+  the delay.  Validate the pulse widths with a logic analyser before claiming a
+  rate.
 - **Bench clock (2026-11-22, build `8bb9c8ba`, OWON VDS1022I):** a full
   255-bit 0xAA burst at a 1 MHz request measured **357.1 kHz** (period
   2.80 µs, high 1.60 µs, low 1.00 µs, duty 0.62; 0/3.5 V levels).  An earlier
   10 MS/s capture measured 370.4 kHz.  The full burst has exactly **255
-  clocks** and the bits are LSB-first (`0101…`).  The 1 MHz request is not
-  reached; ~360 kHz is the current safe rate.  Calibrate or optimize the bit
-  loop only with a target for ACK/timing validation.
+  clocks** and the bits are LSB-first (`0101…`).  Clock sweep:
+  1 M→357.1 k, 500 k→250 k, 250 k→156.25 k, 100 k→71.43 k.  The overhead is
+  about 1.6 µs per period plus about 0.62 µs per delay step, so the 1 MHz
+  request is not reached and ~357 kHz is the current maximum under the 1 MHz
+  clamp.  Calibrate or optimize the bit loop only with a target for
+  ACK/timing validation.
 - **Sequences:** line reset (at least 50 clocks with SWDIO high), JTAG-to-SWD
   (`0xE79E`), SWD-to-JTAG, dormant, multi-drop target selection, idle cycles.
 - **Transfers:** DP/AP request, parity, ACK (OK/WAIT/FAULT), turnaround,
