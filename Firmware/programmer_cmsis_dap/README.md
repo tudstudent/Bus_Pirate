@@ -101,7 +101,9 @@ scaling.  All constants are in the `BP_CMSIS_DAP_TIMING_*` block in
 `dap_config.h`.
 
 Timing is a conservative starting point, not a calibration.  The requested SWD
-rate, pulse widths and the real ceiling are bench-pending.
+rate and pulse widths are bench-pending.  An early scope measurement at a
+1 MHz request produced 370.4 kHz (period 2.70 µs, high 1.70 µs); the bit-loop
+overhead dominates and 1 MHz is not reached yet.
 
 ## Atomic commands
 

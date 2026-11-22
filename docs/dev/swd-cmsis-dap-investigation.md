@@ -127,6 +127,11 @@ commands. JTAG, UART and vendor commands remain separate non-SWD features.
 - **Clock:** start at 500 kHz; target 1 MHz; `DAP_SWJ_Clock` maps the requested
   rate to the delay. Validate the pulse widths with a logic analyser before
   claiming a rate.
+- **Bench clock (2026-11-22, build `8bb9c8ba`, OWON VDS1022I):** a 1 MHz
+  request produced **370.4 kHz** SWCLK: period 2.70 µs, high 1.70 µs, duty
+  0.63.  The 0xAA pattern read back LSB-first (`0101…`).  The 1 MHz request is
+  not reached; 370 kHz is the current safe rate.  Calibrate or optimize the bit
+  loop only with a target for ACK/timing validation.
 - **Sequences:** line reset (at least 50 clocks with SWDIO high), JTAG-to-SWD
   (`0xE79E`), SWD-to-JTAG, dormant, multi-drop target selection, idle cycles.
 - **Transfers:** DP/AP request, parity, ACK (OK/WAIT/FAULT), turnaround,
@@ -280,6 +285,10 @@ Connect through OpenOCD or pyOCD; load, step, break, watch and reset.
   five-minute budget) and restores CDC.  The mechanism works; the final value
   is a product decision.  Five minutes is short for a GDB session; 30 minutes
   is the recommended compromise, with the vendor exit for immediate return.
+- **PASS (scope, OWON VDS1022I):** a 1 MHz `DAP_SWJ_Clock` request produced
+  **370.4 kHz** SWCLK (period 2.70 µs, high 1.70 µs, duty 0.63); the 0xAA
+  pattern decoded LSB-first.  The 1 MHz request is not reached; calibration is
+  a target-time bug fix, not new architecture.
 - **Pending:** SWD timing with a real target and SWO.
 
 ### Acceptance
