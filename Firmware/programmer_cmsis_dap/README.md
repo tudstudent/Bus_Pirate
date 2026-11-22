@@ -1,14 +1,14 @@
 # CMSIS-DAP v2 personality
 
-**Status:** SWD core implemented and host-tested.  The USB bulk personality,
-descriptors, re-enumeration and Makefile integration belong to the separate
-USB change.  No hardware validation has been performed.
+**Status:** SWD core and USB bulk personality implemented; the core passes its
+host-native simulation.  No hardware validation has been performed, so USB
+enumeration, SWD timing and real-target operation are all pending.
 
-This directory is the native CMSIS-DAP v2 personality for the Bus Pirate v4.
-The complete build specification is
+This directory contains the native CMSIS-DAP v2 personality for the Bus Pirate
+v4.  The complete build specification is
 [`docs/dev/swd-cmsis-dap-investigation.md`](../../docs/dev/swd-cmsis-dap-investigation.md);
-the branch overview is
-[`docs/dev/swd-cmsis-dap-starter.md`](../../docs/dev/swd-cmsis-dap-starter.md).
+the user-facing page is
+[`docs/programmers/cmsis_dap/README.md`](../../docs/programmers/cmsis_dap/README.md).
 
 ## Files
 
@@ -16,12 +16,27 @@ the branch overview is
 |---|---|
 | `dap/` | Imported Free-DAP core (`dap.c`, `dap.h`), kept unmodified |
 | `dap_config.h` | v4 pin map, Free-DAP configuration, inline SWD physical layer |
-| `dap_core.c` / `dap_core.h` | Two-function public wrapper around Free-DAP |
+| `dap_core.c` / `dap_core.h` | Public wrapper around Free-DAP |
 | `dap_internal.h` | Private command shim shared with the atomic-command layer |
 | `dap_queue.c` / `dap_queue.h` | CMSIS-DAP v2.1 `DAP_QueueCommands` and `DAP_ExecuteCommands` |
+| `cmsis_dap.c` / `cmsis_dap.h` | Personality entry and USB request framing |
+| `usb_cmsis_dap.c` / `usb_cmsis_dap.h` | Descriptors, EP2 bulk transport, re-enumeration |
 
 The PHY stays inline in `dap_config.h`; it is small enough that a separate
 `swd_phy.c` would add no value.
+
+## Build
+
+The personality is an opt-in v4 image and does not replace the default CDC
+image:
+
+```
+make -C Firmware BP_VERSION=V4 CMSIS_DAP=1
+# -> Firmware/bpv4-cmsis-dap.hex
+```
+
+The default V4 and V3 builds do not compile this directory.  A V3 build with
+`CMSIS_DAP=1` stops at the v4-only guard in `configuration.h`.
 
 ## Public interface
 
@@ -32,10 +47,9 @@ int dap_core_process(const uint8_t *req, int req_len,
 ```
 
 `dap_core_process()` returns the number of response bytes, `0` for a
-`DAP_TransferAbort` with nothing queued (Free-DAP's no-response convention),
-or `-1` for invalid arguments or an unusable response buffer.  The transport
-owns USB packet framing and must supply a response buffer large enough for a
-queued block plus its own response.
+`DAP_TransferAbort` (Free-DAP's no-response convention), or `-1` for invalid
+arguments or an unusable response buffer.  The transport owns USB packet
+framing and must supply a response buffer large enough for one atomic block.
 
 ## Pin map
 
@@ -55,37 +69,50 @@ trace.
 ## Clock configuration
 
 Free-DAP stores the requested SWD frequency in a plain `int`, which is 16 bits
-on XC16.  The wrapper scales `DAP_SWJ_Clock` by 32 and the delay constant is
-compensated so the requested rate remains the actual target; the default
-scaled value (31250) corresponds to about 1 MHz.  `DAP_Delay` and the
-`DAP_SWJ_Pins` wait are handled by the wrapper with `bp_delay_ms()` so they are
-not affected by the clock scaling.  All constants are in the
-`BP_CMSIS_DAP_TIMING_*` block in `dap_config.h`.
+on XC16.  The wrapper scales `DAP_SWJ_Clock` by 32 and compensates with the
+delay constant so the requested rate remains the actual target; the default
+scaled value (31250) corresponds to about 1 MHz.  The 16-bit scaling also caps
+representable requests at about 1.048 MHz, so a higher `adapter speed` runs at
+that ceiling until the scheme is revisited.
+
+`DAP_Delay` and the `DAP_SWJ_Pins` wait are handled by the wrapper in
+microseconds with `bp_delay_us()`, so they are independent of the SWD clock
+scaling.  All constants are in the `BP_CMSIS_DAP_TIMING_*` block in
+`dap_config.h`.
 
 Timing is a conservative starting point, not a calibration.  The requested SWD
 rate, pulse widths and the real ceiling are bench-pending.
 
 ## Atomic commands
 
-`DAP_ExecuteCommands` (0x7F) executes its concatenated request list atomically
-and answers with `[0x7F, count, responses...]`.
+The CMSIS-DAP v2.1 commands have the same packet layout:
 
-`DAP_QueueCommands` (0x7E) appends up to 32 commands / 256 raw request bytes
-and acknowledges each queue packet with `[0x7F, 0]`.  The queue executes when a
-non-queue request arrives: that response starts with the queued
-`[0x7F, count, responses...]` block and then carries the response to the new
-request.  This keeps one fixed request/response exchange per USB transfer while
-still providing the v2.1 queue-then-commit ordering.  The atomic-command
-capability bit is reported in `DAP_Info(Capabilities)`.
+```
+request:  [0x7E or 0x7F, NumCmd, command requests...]
+response: [0x7F, NumCmd, command responses...]
+```
+
+`DAP_QueueCommands` (0x7E) and `DAP_ExecuteCommands` (0x7F) each carry one
+complete atomic block and are answered in the same request/response exchange.
+No command state is carried between USB packets; a host pipelines the 0x7E
+packets and reads the responses in order.  The atomic-command capability bit is
+reported in `DAP_Info(Capabilities)`.
+
+## USB transport
+
+The personality enumerates as a vendor-class device at `04D8:FB01` with one
+bulk OUT and one bulk IN endpoint on EP2, 64-byte packets.  A request is
+accumulated until a short packet or ZLP; a response that is an exact multiple
+of 64 bytes ends with a ZLP.  Re-enumeration follows the AVRISP-MKII path.
 
 ## Tests
 
 The host-native harness is at `Firmware/tests/test_cmsis_dap.py`.  It compiles
-the production `dap.c`, `dap_core.c`, `dap_queue.c` against a mock
+the production `dap.c`, `dap_core.c` and `dap_queue.c` against a mock
 `dap_config.h`, drives a simulated SWD target, and covers DAP_Info, Connect,
-TransferConfigure, DP IDCODE, AP memory, TransferBlock, WriteABORT,
-SWJ_Sequence, SWD_Sequence line reset/TARGETSEL, SWJ_Pins, the clock path and
-queued execution:
+TransferConfigure, Delay, SWJ_Pins, the clock path, DP IDCODE, AP memory,
+TransferBlock, WriteABORT, SWJ_Sequence, SWD_Sequence line reset/TARGETSEL,
+TransferAbort and both atomic command forms:
 
 ```
 python Firmware/tests/test_cmsis_dap.py
@@ -95,12 +122,11 @@ The core translation units are also compile-checked for the PIC24 with XC16
 2.10 using the project include set.  The remaining XC16 warnings are inside
 upstream `dap.c`: `1 << 16` in the unused JTAG abort enum and `1 << 30` in the
 `dap_clock_test()` diagnostic.  JTAG is compiled out and `dap_clock_test()` is
-not part of the personality, so neither warning affects the SWD build.
+not part of the personality.
 
 ## Not done here
 
-- USB bulk endpoints, descriptors, re-enumeration and Makefile wiring.
 - SWO capture and Manchester/UART trace.
 - Any hardware timing, signal-integrity or real-target validation.
 - OpenOCD/pyOCD/GDB sessions, multi-drop hardware validation and regression of
-  the default image and AVRISP-MKII build.
+  the default image and AVRISP-MKII build on hardware.
