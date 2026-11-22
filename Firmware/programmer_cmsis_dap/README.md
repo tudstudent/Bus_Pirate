@@ -18,7 +18,8 @@ the user-facing page is
   endpoints, re-enumeration and packet transport.
 - `dap/` — the imported Free-DAP core, with upstream attribution.
 - `dap_config.h` — v4 pin, direction and timing configuration (DAP core port).
-- `dap_core.c` — the DAP core adapter (DAP core port).
+- `dap_core.c` / `dap_core.h` — the DAP core adapter (DAP core port).
+- `dap_queue.c` / `dap_queue.h` — queued/atomic command support (DAP core port).
 
 The default v4 and v3 images do not compile this directory.  The opt-in build
 is selected with `CMSIS_DAP=1`; see the user-facing page for the command,

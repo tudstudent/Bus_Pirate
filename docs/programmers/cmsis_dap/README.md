@@ -40,7 +40,7 @@ Forcing the switch on a v3 build fails with:
 #error "The CMSIS-DAP v2 personality requires Bus Pirate v4 hardware."
 ```
 
-The DAP core port (`dap_config.h`, `dap_core.c`) supplies
+The DAP core port (`dap_config.h`, `dap_core.*`, `dap_queue.*`) supplies
 `dap_core_init()`/`dap_core_process()`; this image adds the USB personality and
 request framing around that interface.
 
