@@ -95,10 +95,19 @@ config uses `SYSRESETREQ`.  No SWO pad is exposed.
 | SYSRESETREQ | PASS — both cores reset and halted at `0xEA` |
 | pyOCD 0.46.1 | PASS — probe listed; connect, CPUID and PC read |
 | pyOCD flash | PASS — 1 KiB pattern erased, programmed and read back at `0x10000000`; sector erased afterwards |
+| Full image dump/write/readback | PASS — 2 MiB flash dumped blank (`0xFF`); MicroPython v1.29.0 (340,480 B) written at `0x10000000`; source and readback SHA-256 `7ddec240b08086c06f35cafef3268bf36ab9102091aee6aa23fa1b1eeeeaa8bc` match |
+| Flash boot | PASS — after reset OpenOCD reads PC `0x10032590` inside the written image; flash words at `0x10000000` are `4b32b500 60582021 ...` |
 | OpenOCD flash probe | OPEN — `Unknown flash device (ID 0x00184068)` for this board's QSPI flash; use pyOCD or extend the OpenOCD flash-ID table |
 
-The target was in BOOTSEL during the tests.  This is real multi-drop SWD,
-not a single-drop DP.  The Bus Pirate image was `6c263e88` (V4, `-mlarge-code`).
+The target was in BOOTSEL during the initial tests.  This is real multi-drop
+SWD, not a single-drop DP.  The Bus Pirate image was `6c263e88` (V4,
+`-mlarge-code`).
+
+OpenOCD 0.12 cannot program this board's QSPI flash because its ID is not in
+the 0.12 table; pyOCD 0.46.1 performed the full image write.  The RP2040 USB
+was not connected to the PC during the final boot check, so USB CDC
+enumeration of the MicroPython image was not observed; the running image was
+confirmed through SWD.  The target flash now contains MicroPython v1.29.0.
 
 ## Scope timing
 
