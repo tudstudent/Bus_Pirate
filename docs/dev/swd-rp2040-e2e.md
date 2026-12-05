@@ -4,6 +4,8 @@
 personality.  The probe works with both OpenOCD and pyOCD; both can debug the
 RP2040, pyOCD can program it, and current OpenOCD dev head can identify and
 program its QSPI flash.  OpenOCD 0.12 can debug but cannot program this board.
+The written MicroPython image also enumerated over target USB CDC and its REPL
+answered.
 
 ## Scope
 
@@ -16,6 +18,7 @@ This page records the full target-side validation of
 - halt/resume, CPUID, SRAM, hardware breakpoint and `SYSRESETREQ`;
 - flash dump, erase, write and read-back with pyOCD and OpenOCD;
 - a real MicroPython image booting from the written flash;
+- MicroPython USB CDC enumeration and a REPL command;
 - restoring the original blank flash.
 
 It does not claim SWO, nRESET wiring, electrical qualification or a second
@@ -153,6 +156,8 @@ python -m pyocd commander -t rp2040 -M halt \
   `7ddec240b08086c06f35cafef3268bf36ab9102091aee6aa23fa1b1eeeeaa8bc`.
 - After reset, OpenOCD reads PC **`0x10032590`**, inside the written image.
 - Flash words at `0x10000000`: `4b32b500 60582021 ...`.
+- Target USB CDC: Windows enumerated `2E8A:0005` as **COM4**.
+  `print("RP2040-USB-OK", 6*7)` returned `RP2040-USB-OK 42`.
 
 ### 3. OpenOCD dev flash probe, dump, write and verify
 
@@ -183,20 +188,31 @@ for a valid XIP read.
 
 ### 4. Restore the original blank flash
 
+The MicroPython USB CDC test was completed before the restore.  The written
+region is erased and then written and verified as `0xFF`:
+
 ```sh
+python -c "open('blank.bin','wb').write(b'\\xff'*0x54000)"
+
 openocd -s /c/Users/jschl/dev/openocd-dev/tcl \
   -f interface/cmsis-dap.cfg \
   -c "transport select swd" -c "adapter speed 1000" \
   -f target/rp2040.cfg \
   -c "init" -c "halt" \
   -c "flash probe 0" \
-  -c "flash erase_address 0x10000000 0x54000" \
+  -c "flash write_image erase blank.bin 0x10000000 bin" \
+  -c "verify_image blank.bin 0x10000000 bin" \
   -c "reset" -c "shutdown"
 ```
 
-The written region was erased, a pyOCD dump of `0x10000000`..`0x10053FFF`
-was all `0xFF`, and the RP2040 returned to BOOTSEL as `2E8A:0003`
-(`RPI-RP2`).  The original flash was blank before the test.
+Result: `wrote 344064 bytes` and `verified 344064 bytes`; the RP2040 returned
+to BOOTSEL as `2E8A:0003` (`RPI-RP2`).  The original flash was blank before
+the test.
+
+Do not use a post-reset XIP dump as the blank check on this board: with blank
+flash the boot ROM leaves the XIP mapping unavailable, so `savemem` can read
+`0x00`.  The flash-driver write/verify of the `0xFF` image is the reliable
+check.
 
 ## Result summary
 
@@ -213,6 +229,7 @@ was all `0xFF`, and the RP2040 returned to BOOTSEL as `2E8A:0003`
 | Flash dump | n/a | PASS (before probe) | PASS |
 | Flash write/verify | **FAIL** | PASS | PASS |
 | Boot written image | n/a | PASS (PC in image) | PASS |
+| Target USB CDC / REPL | n/a | n/a | PASS (`2E8A:0005` COM4, `RP2040-USB-OK 42`) |
 | Restore blank | n/a | PASS | PASS |
 
 ## Reuse

@@ -19,10 +19,12 @@ and OpenOCD 0.12.0 both discover the probe.
 
 On a Dollatek RP2040 in BOOTSEL mode (USB-powered, GND/SWCLK/SWDIO only),
 OpenOCD and pyOCD attach over multidrop SWD: both Cortex-M0+ cores, halt and
-resume, SRAM read/write, a hardware breakpoint, SYSRESETREQ and pyOCD flash
-erase/program/read all pass.  SWO is not exposed on that board, and OpenOCD's
-flash probe does not recognize its QSPI ID (`0x00184068`); pyOCD programming
-works.  The final idle value and a GDB session remain open.
+resume, SRAM read/write, a hardware breakpoint, SYSRESETREQ and flash
+erase/program/read all pass.  The written MicroPython image enumerated as
+`2E8A:0005` on COM4 and its REPL answered `RP2040-USB-OK 42`.  SWO is not
+exposed on that board, and OpenOCD's flash probe does not recognize its QSPI
+ID (`0x00184068`); pyOCD and OpenOCD dev head programming work.  The final
+idle value and a GDB session remain open.
 
 **Applies to:** Bus Pirate **v4** only (`PIC24FJ256GB106`).  The v3 has no USB
 device port; a v3 build with the feature switch stops with a compile-time
@@ -210,9 +212,11 @@ imported Free-DAP core remains BSD-3-Clause.  See
 
 - nRESET electrical pulse: **PASS** — 10.01 ms low, 3.44 V high; release to the
   next request 11.63 ms (10 ms settle + host gap).
-- SWD with a real target: **PASS on a Dollatek RP2040** — multi-drop DP,
+- SWD with a real target: **PASS on a Dollatek RP2040** - multi-drop DP,
   both Cortex-M0+ cores, halt/resume, SRAM read/write, hardware breakpoint,
-  SYSRESETREQ and pyOCD flash erase/program/read.
+  SYSRESETREQ and flash erase/program/read.
+- Target USB CDC: **PASS** - MicroPython enumerated as `2E8A:0005` on COM4;
+  the REPL returned `RP2040-USB-OK 42`.
 - SWO capture: pending; the RP2040 board does not expose a SWO pad.
 - pyOCD/OpenOCD target sessions: **PASS**; a GDB session through either host
   is still pending.

@@ -6,9 +6,10 @@ simulation.  The `6c263e88` V4 image passes the no-target battery, both pyOCD
 and OpenOCD discover it, and a Dollatek RP2040 multi-drop target is
 bench-validated for attach, both cores, halt/resume, SRAM, hardware breakpoint,
 SYSRESETREQ and flash erase/program/read with pyOCD and OpenOCD dev head
-`eda6152` (Boya BY25Q128AS).  OpenOCD 0.12 can debug but does not recognize
-this board's QSPI ID (`0x00184068`), so 0.12 cannot program it.  SWO, GDB
-sessions and the final idle policy remain pending.  See
+`eda6152` (Boya BY25Q128AS).  The written MicroPython image also enumerated as
+`2E8A:0005` and its REPL answered.  OpenOCD 0.12 can debug but does not
+recognize this board's QSPI ID (`0x00184068`), so 0.12 cannot program it.  SWO,
+GDB sessions and the final idle policy remain pending.  See
 [`docs/dev/swd-rp2040-e2e.md`](../../docs/dev/swd-rp2040-e2e.md).
 
 This directory contains the native CMSIS-DAP v2 personality for the Bus Pirate

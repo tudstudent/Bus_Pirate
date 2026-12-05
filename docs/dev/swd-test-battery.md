@@ -3,9 +3,9 @@
 **Status:** USB, lifecycle, host-discovery, wire-sequence and nRESET-pulse
 tests pass without a target.  An RP2040 multi-drop target has now been
 validated for attach, both cores, halt/resume, SRAM, hardware breakpoint,
-SYSRESETREQ and flash erase/program/read with both pyOCD 0.46.1 and OpenOCD
-dev head `eda6152`.  OpenOCD 0.12 can debug but cannot program this board's
-QSPI flash; SWO and a GDB session remain open.  See
+SYSRESETREQ, flash erase/program/read and target USB CDC with pyOCD 0.46.1
+and OpenOCD dev head `eda6152`.  OpenOCD 0.12 can debug but cannot program this
+board's QSPI flash; SWO and a GDB session remain open.  See
 [swd-rp2040-e2e.md](swd-rp2040-e2e.md) for the full procedure and commands.
 
 Bench: Bus Pirate v4, image `6c263e88` (WinUSB bound); OWON VDS1022I for the
@@ -98,18 +98,21 @@ config uses `SYSRESETREQ`.  No SWO pad is exposed.
 | pyOCD 0.46.1 | PASS — probe listed; connect, CPUID and PC read |
 | pyOCD flash | PASS — 1 KiB pattern erased, programmed and read back at `0x10000000`; sector erased afterwards |
 | Full image dump/write/readback | PASS — 2 MiB flash dumped blank (`0xFF`); MicroPython v1.29.0 (340,480 B) written at `0x10000000`; source and readback SHA-256 `7ddec240b08086c06f35cafef3268bf36ab9102091aee6aa23fa1b1eeeeaa8bc` match |
-| Flash boot | PASS — after reset OpenOCD reads PC `0x10032590` inside the written image; flash words at `0x10000000` are `4b32b500 60582021 ...` |
-| OpenOCD flash probe | OPEN — `Unknown flash device (ID 0x00184068)` for this board's QSPI flash; use pyOCD or extend the OpenOCD flash-ID table |
+| Flash boot | PASS - after reset OpenOCD reads PC `0x10032590` inside the written image; flash words at `0x10000000` are `4b32b500 60582021 ...` |
+| Target USB CDC | PASS - MicroPython enumerated as `2E8A:0005` on COM4; REPL `print("RP2040-USB-OK", 6*7)` returned `RP2040-USB-OK 42` |
+| OpenOCD flash probe | OPEN - `Unknown flash device (ID 0x00184068)` for this board's QSPI flash; use pyOCD or extend the OpenOCD flash-ID table |
 
 The target was in BOOTSEL during the initial tests.  This is real multi-drop
 SWD, not a single-drop DP.  The Bus Pirate image was `6c263e88` (V4,
 `-mlarge-code`).
 
 OpenOCD 0.12 cannot program this board's QSPI flash because its ID is not in
-the 0.12 table; pyOCD 0.46.1 performed the full image write.  The RP2040 USB
-was not connected to the PC during the final boot check, so USB CDC
-enumeration of the MicroPython image was not observed; the running image was
-confirmed through SWD.  The target flash now contains MicroPython v1.29.0.
+the 0.12 table; pyOCD 0.46.1 performed the full image write.  MicroPython then
+enumerated as `2E8A:0005` on COM4, and its REPL answered
+`RP2040-USB-OK 42`.  The target flash was restored by writing and verifying a
+344,064-byte `0xFF` image with OpenOCD dev, and the RP2040 returned to BOOTSEL.
+A post-reset XIP dump reads `0x00` with blank flash, so it is not used as the
+blank check.
 
 ## Scope timing
 
