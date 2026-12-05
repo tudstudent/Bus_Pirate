@@ -80,8 +80,8 @@ a A @ W w d D & % s S O < ( " [ { ] } r
 | BASIC | `tool_basic/basic.c` — `interpreter()`, `assign()`, `handle_special_token()`, `get_token()`, `bp_basic_enter_interactive_interpreter()` |
 | PIC (ICSP) | `programmer_pic/pic.c` — `pic_setup_prepare()`, `pic_setup_execute()`, `pic_write()`, `pic_read()`, `pic_start()`, `pic_stop()`, `pic_run_macro()`, `pic_cleanup()`, `pic_reset_mode_state()`, `pic_set_display_width()`, `binary_io_enter_pic_mode()` |
 | PIC binary raw-wire | `protocol_binary/binary_io.c` — raw-wire `0xAx` handlers (`handle_pic_command*()`, `pic614_*()`, `pic416_*()`, `pic424_*()`) |
-| AVRISP-MKII | `programmer_avrisp/` - `avrisp_v2_process_command()` (`avrisp_v2.c`), `avrisp_usb_run()` / `avrisp_usb_configure_endpoints()` (`avrisp_mkii.c`), `avrisp_isp_transfer_byte()` (`avrisp_isp.c`), `avrisp_xprog_send_byte()`, `avrisp_xmega_enable_pdi()`, `avrisp_tiny_enable_tpi()` |
-| CMSIS-DAP | `programmer_cmsis_dap/` - `cmsis_dap_enter()` (`cmsis_dap.c`), `usb_cmsis_dap_switch_to_dap()` / `usb_cmsis_dap_configure_endpoints()` (`usb_cmsis_dap.c`), `dap_core_process()` (`dap_core.c`), Free-DAP core (`dap/`) |
+| AVRISP-MKII | `programmer_avrisp/` — `avrisp_v2_process_command()` (`avrisp_v2.c`), `avrisp_usb_run()` / `avrisp_usb_configure_endpoints()` (`avrisp_mkii.c`), `avrisp_isp_transfer_byte()` (`avrisp_isp.c`), `avrisp_xprog_send_byte()`, `avrisp_xmega_enable_pdi()`, `avrisp_tiny_enable_tpi()` |
+| CMSIS-DAP | `programmer_cmsis_dap/` — `cmsis_dap_enter()` (`cmsis_dap.c`), `usb_cmsis_dap_switch_to_dap()` / `usb_cmsis_dap_configure_endpoints()` (`usb_cmsis_dap.c`), `dap_core_process()` (`dap_core.c`), Free-DAP core (`dap/`) |
 | Build version | `Makefile` — `VERSION` (git short hash baked into the banner) |
 
 ## Host frontend and development

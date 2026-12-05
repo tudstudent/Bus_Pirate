@@ -177,6 +177,14 @@ CFLAGS := \
 # identical should that default ever change.
 CFLAGS += -msmall-scalar
 
+# The default v4 image, including the runtime AVRISP-MKII and CMSIS-DAP
+# personalities, exceeds the PC-relative branch range of the small code model.
+# The MPLAB X BusPirate_v4 configuration also selects large-code.  V3 stays on
+# the small code model and relies on function sections for its flash budget.
+ifeq ($(BP_VERSION),V4)
+CFLAGS += -mlarge-code
+endif
+
 # Hook for one-off additional compiler options, mirroring the "additional
 # options" field of the MPLAB X project.
 ifdef EXTRA_CFLAGS

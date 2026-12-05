@@ -47,4 +47,3 @@ blocker is the license of the existing CC BY 3.0 v4 USB stack, not the build.
 To make the combined image GPLv3-clean, replace or relicense that USB stack
 (or obtain permission from its copyright holder).  This is a backlog item and
 does not block local building or testing.
-

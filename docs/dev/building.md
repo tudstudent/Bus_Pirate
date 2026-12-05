@@ -75,18 +75,20 @@ A default combined v4 build from this tree links as:
 ```
 $ make -C Firmware BP_VERSION=V4
 ...
-                 Total "program" memory used (bytes):        0x1AF1F  (110367) 44%
-                 Total "data" memory used (bytes):         0x384C  (14412) 87%
+                 Total "program" memory used (bytes):        0x1e990  (125328) 50%
+                 Total "data" memory used (bytes):         0x39c0  (14784) 90%
 ```
 
 The default v4 image boots CDC and contains both runtime USB personalities:
 AVRISP-MKII (`0x08`/`0x09`) and CMSIS-DAP (`0x0A`).  There is no separate
-CMSIS-DAP image or artifact.
+CMSIS-DAP image or artifact.  V4 is built with the large code model
+(`-mlarge-code`) because the combined personalities exceed the small model's
+PC-relative branch range.
 
-The default v3 image is much closer to the part limit: `0xF789` (63,369)
+The default v3 image is much closer to the part limit: `0xF798` (63,384)
 program bytes (**99%**) and `0x11A0` (4,512) data bytes (55%). The linker also
 reports a maximum dynamic memory (stack) capacity of `0xE5A` (3,674) on v3 and
-`0x7AC` (1,964) on v4; those are capacity figures, not measured worst-case
+`0x63A` (1,594) on v4; those are capacity figures, not measured worst-case
 stack depths. V3 is near its program-flash limit. The composition and exact
 merge order behind these figures are in [COMBINED.md](../../COMBINED.md).
 
