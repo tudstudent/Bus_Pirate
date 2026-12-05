@@ -126,8 +126,11 @@
 
 #ifdef BP_ENABLE_AVRISP_MKII_SUPPORT
 #include "programmer_avrisp/avrisp_mkii.h"
-#include "programmer_cmsis_dap/cmsis_dap.h"
 #endif /* BP_ENABLE_AVRISP_MKII_SUPPORT */
+
+#ifdef BP_ENABLE_CMSIS_DAP_SUPPORT
+#include "programmer_cmsis_dap/cmsis_dap.h"
+#endif /* BP_ENABLE_CMSIS_DAP_SUPPORT */
 
 extern mode_configuration_t mode_configuration;
 extern bus_pirate_configuration_t bus_pirate_configuration;
