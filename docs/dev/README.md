@@ -39,6 +39,7 @@ authorization and is under owner audit; see
 | [avrisp-design-notes.md](avrisp-design-notes.md) | AVRISP-MKII design notes, AVR053, custom-build omission |
 | [swd-cmsis-dap-starter.md](swd-cmsis-dap-starter.md) | starter branch, base and first steps for the native CMSIS-DAP v2/SWD personality |
 | [swd-cmsis-dap-investigation.md](swd-cmsis-dap-investigation.md) | complete CMSIS-DAP v2/SWD build spec, command matrix and acceptance |
+| [swd-rp2040-e2e.md](swd-rp2040-e2e.md) | RP2040 end-to-end validation: OpenOCD 0.12/dev, pyOCD, flash write/read-back and restore |
 | [verification.md](verification.md) | documentation basis and `unverified` areas |
 
 ## Version and name map
@@ -147,5 +148,7 @@ hello is `F1 05 00 4B`: device ID `F1` (241), loader version `05 00` (5.0), `K`.
   the CMSIS-DAP v2 SWD probe personality (default v4 image, entry `0x0A`).
 - [swd-test-battery.md](swd-test-battery.md) — the no-target USB, lifecycle and
   scope battery and its recorded results.
+- [swd-rp2040-e2e.md](swd-rp2040-e2e.md) — the RP2040 target validation with
+  OpenOCD, OpenOCD dev head and pyOCD.
 - [docs/protocol/jtag/xsvf.md](../protocol/jtag/xsvf.md) — the firmware XSVF
   player; the host side is `bp xsvf` in [tooling.md](tooling.md).

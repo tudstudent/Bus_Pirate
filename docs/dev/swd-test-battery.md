@@ -3,8 +3,10 @@
 **Status:** USB, lifecycle, host-discovery, wire-sequence and nRESET-pulse
 tests pass without a target.  An RP2040 multi-drop target has now been
 validated for attach, both cores, halt/resume, SRAM, hardware breakpoint,
-SYSRESETREQ and pyOCD flash erase/program/read.  SWO and OpenOCD flash
-programming remain open.
+SYSRESETREQ and flash erase/program/read with both pyOCD 0.46.1 and OpenOCD
+dev head `eda6152`.  OpenOCD 0.12 can debug but cannot program this board's
+QSPI flash; SWO and a GDB session remain open.  See
+[swd-rp2040-e2e.md](swd-rp2040-e2e.md) for the full procedure and commands.
 
 Bench: Bus Pirate v4, image `6c263e88` (WinUSB bound); OWON VDS1022I for the
 no-target timing; Dollatek RP2040 target for the target tests.
@@ -154,8 +156,9 @@ For a first target, request 1 MHz for ~357 kHz or 500 kHz for ~250 kHz.
 - SWO: the Dollatek RP2040 board does not expose a SWO pad; still pending on
   a target with SWO.
 - OpenOCD flash programming: OpenOCD 0.12 reports `Unknown flash device
-  (ID 0x00184068)` for this board.  pyOCD erase/load/read works.  Either use
-  pyOCD or extend the OpenOCD flash-ID table.
+  (ID 0x00184068)` for this board.  OpenOCD dev head `eda6152` identifies the
+  Boya BY25Q128AS (`0x184068`, 16 MiB) and writes/verifies the image.  See
+  [swd-rp2040-e2e.md](swd-rp2040-e2e.md).
 - Timing on `6c263e88`: the V4 build now uses `-mlarge-code`; the scope
   numbers above are from `aef50fcb` and were not re-measured.
 - GDB session through OpenOCD or pyOCD: not run; no ARM GDB is installed on
@@ -180,3 +183,6 @@ For a first target, request 1 MHz for ~357 kHz or 500 kHz for ~250 kHz.
   `Bus_Pirate/.bpv4-work/owon` and the libusb-1.0 DLL from the local Python
   environment; adjust the paths at the top of each script for another host.
 - Native core tests: `python Firmware/tests/test_cmsis_dap.py`.
+- RP2040 end-to-end procedure: [swd-rp2040-e2e.md](swd-rp2040-e2e.md).
+- UF2-to-binary test helper: `python Firmware/tests/cmsis_dap_uf2.py
+  <input.uf2> <output.bin>`.

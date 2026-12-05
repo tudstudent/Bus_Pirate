@@ -5,9 +5,11 @@ personality in the default v4 image; the core passes its host-native
 simulation.  The `6c263e88` V4 image passes the no-target battery, both pyOCD
 and OpenOCD discover it, and a Dollatek RP2040 multi-drop target is
 bench-validated for attach, both cores, halt/resume, SRAM, hardware breakpoint,
-SYSRESETREQ and pyOCD flash erase/program/read.  SWO, GDB sessions and the
-final idle policy remain pending; OpenOCD's flash probe does not recognize
-this board's QSPI ID (`0x00184068`), while pyOCD programming works.
+SYSRESETREQ and flash erase/program/read with pyOCD and OpenOCD dev head
+`eda6152` (Boya BY25Q128AS).  OpenOCD 0.12 can debug but does not recognize
+this board's QSPI ID (`0x00184068`), so 0.12 cannot program it.  SWO, GDB
+sessions and the final idle policy remain pending.  See
+[`docs/dev/swd-rp2040-e2e.md`](../../docs/dev/swd-rp2040-e2e.md).
 
 This directory contains the native CMSIS-DAP v2 personality for the Bus Pirate
 v4.  It is not a separate image: like AVRISP-MKII, it is entered from the

@@ -217,8 +217,9 @@ imported Free-DAP core remains BSD-3-Clause.  See
 - pyOCD/OpenOCD target sessions: **PASS**; a GDB session through either host
   is still pending.
 - OpenOCD flash programming: OpenOCD 0.12 reports `Unknown flash device
-  (ID 0x00184068)` for this board; pyOCD works.  Use pyOCD or extend the
-  OpenOCD flash-ID table.
+  (ID 0x00184068)` for this board.  OpenOCD dev head `eda6152` identifies the
+  Boya BY25Q128AS (`0x184068`, 16 MiB) and writes/verifies; pyOCD also works.
+  See [the RP2040 end-to-end procedure](../../dev/swd-rp2040-e2e.md).
 - Clock calibration: the request is not the actual rate — 1 M→357 kHz,
   500 k→250 kHz, 250 k→156.25 kHz, 100 k→71.43 kHz.  Re-measure on the
   `-mlarge-code` V4 build before deciding whether ~357 kHz is acceptable.
@@ -233,6 +234,7 @@ not a tested probe.
 
 - [Build and test entry points](../../dev/swd-cmsis-dap-starter.md).
 - [No-target test battery](../../dev/swd-test-battery.md).
+- [RP2040 end-to-end validation](../../dev/swd-rp2040-e2e.md).
 - [Complete build investigation and acceptance matrix](../../dev/swd-cmsis-dap-investigation.md).
 - [USB core](../../core/usb.md) and the
   [AVRISP-MKII personality](../avrisp/README.md), whose re-enumeration and

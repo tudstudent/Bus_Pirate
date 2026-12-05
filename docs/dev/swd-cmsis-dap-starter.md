@@ -48,6 +48,8 @@ CMSIS-DAP v2 protocol  (the contract)
 
 - [swd-cmsis-dap-investigation.md](swd-cmsis-dap-investigation.md) — the
   complete build specification and acceptance matrix.
+- [swd-rp2040-e2e.md](swd-rp2040-e2e.md) — the RP2040 end-to-end validation,
+  full test image procedure and restore.
 - `Firmware/programmer_cmsis_dap/` — `dap_config.h`, `dap_core.c/h`,
   `dap_queue.c/h`, `cmsis_dap.c/h`, `usb_cmsis_dap.c/h` and the imported
   Free-DAP core. See its
