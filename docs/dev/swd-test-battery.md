@@ -189,3 +189,4 @@ For a first target, request 1 MHz for ~357 kHz or 500 kHz for ~250 kHz.
 - RP2040 end-to-end procedure: [swd-rp2040-e2e.md](swd-rp2040-e2e.md).
 - UF2-to-binary test helper: `python Firmware/tests/cmsis_dap_uf2.py
   <input.uf2> <output.bin>`.
+- Locked-chip no-reset DP scan: [swd-locked-dp-scan.md](swd-locked-dp-scan.md).
