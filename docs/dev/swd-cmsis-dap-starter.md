@@ -5,7 +5,10 @@ the default v4 image. This branch contains the design base, the complete build
 investigation, the v4 Free-DAP configuration, the two-function DAP wrapper, the
 v2.1 atomic-command layer, the host-native conformance harness and the v4 USB
 bulk personality. The personality is entered from `BBIO1` with byte `0x0A` and
-restores CDC when it ends. Hardware validation is pending.
+restores CDC when it ends. An RP2040 multi-drop target is bench-validated for
+attach, both Cortex-M0+ cores, halt/resume, SRAM read/write, hardware
+breakpoint, SYSRESETREQ and pyOCD flash erase/program/read.  SWO and a GDB
+session remain pending.
 
 This is the SWD sibling of the AVRISP-MKII personality: the v4 enumerates as a
 standard CMSIS-DAP v2 probe over USB bulk, and OpenOCD/pyOCD/GDB use it
@@ -15,7 +18,7 @@ Pirate serial adapter.
 ## Base
 
 - Branch: `feat/cmsis-dap-swd`
-- Base: `flash/combined-final` (`dfaad58e`)
+- Base: `flash/combined-final` (`e847100f`)
 - Worktree: `bpv4-swd`
 - Target: v4 only; the v3 has no USB device port.
 
@@ -65,8 +68,8 @@ CMSIS-DAP v2 protocol  (the contract)
 3. Measure SWCLK/SWDIO timing and the real clock ceiling on the v4.
 4. Validate the final USB descriptors and one-packet EP2 request/response
    framing.
-5. Run OpenOCD and pyOCD against the RP2040 multi-drop target and the STM32
-   single-drop targets.
+5. Run OpenOCD and pyOCD against the RP2040 multi-drop target (**done**) and
+   the STM32 single-drop targets (pending).
 6. Add and validate the SWO trace layer.
 7. Work through the investigation's complete acceptance matrix.
 

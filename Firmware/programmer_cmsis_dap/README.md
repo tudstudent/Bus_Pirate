@@ -2,9 +2,12 @@
 
 **Status:** SWD core and USB bulk personality implemented as a runtime
 personality in the default v4 image; the core passes its host-native
-simulation.  The final image `aef50fcb` passes the 38-test no-target battery,
-including the vendor exit, and both pyOCD and OpenOCD discover it.  SWD with a
-real target, SWO and the final idle policy are pending.
+simulation.  The `6c263e88` V4 image passes the no-target battery, both pyOCD
+and OpenOCD discover it, and a Dollatek RP2040 multi-drop target is
+bench-validated for attach, both cores, halt/resume, SRAM, hardware breakpoint,
+SYSRESETREQ and pyOCD flash erase/program/read.  SWO, GDB sessions and the
+final idle policy remain pending; OpenOCD's flash probe does not recognize
+this board's QSPI ID (`0x00184068`), while pyOCD programming works.
 
 This directory contains the native CMSIS-DAP v2 personality for the Bus Pirate
 v4.  It is not a separate image: like AVRISP-MKII, it is entered from the

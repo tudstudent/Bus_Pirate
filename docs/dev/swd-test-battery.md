@@ -1,11 +1,13 @@
 # CMSIS-DAP v4 no-target test battery
 
-**Status:** USB, lifecycle, host-discovery, wire-sequence and nRESET-pulse tests
-pass without a target.  Target-dependent tests are listed at the end and
-cannot run until an ARM Cortex-M target is available.
+**Status:** USB, lifecycle, host-discovery, wire-sequence and nRESET-pulse
+tests pass without a target.  An RP2040 multi-drop target has now been
+validated for attach, both cores, halt/resume, SRAM, hardware breakpoint,
+SYSRESETREQ and pyOCD flash erase/program/read.  SWO and OpenOCD flash
+programming remain open.
 
-Bench: Bus Pirate v4, final image `aef50fcb` (WinUSB bound), OWON VDS1022I,
-no target.
+Bench: Bus Pirate v4, image `6c263e88` (WinUSB bound); OWON VDS1022I for the
+no-target timing; Dollatek RP2040 target for the target tests.
 
 ## Setup
 
@@ -75,6 +77,29 @@ exit or a board reset to leave.
 | OpenOCD 0.12.0 `interface/cmsis-dap.cfg` | PASS — `CMSIS-DAPv2`, atomic commands, FW 2.1.0, interface ready (no-target warning only) |
 | WinUSB binding | PASS |
 
+## RP2040 target validation
+
+Target: Dollatek RP2040, USB-powered and left in BOOTSEL mode.  Wiring:
+GND-GND, BP `CLK`-`SWCLK`, BP `MOSI`-`SWDIO`.  No nRESET wire; the RP2040
+config uses `SYSRESETREQ`.  No SWO pad is exposed.
+
+| Test | Result |
+|---|---|
+| OpenOCD 0.12.0 attach | PASS — CMSIS-DAPv2, atomic commands, FW 2.1.0 |
+| RP2040 multidrop DP | PASS — DPIDR `0x0bc12477`; DLPIDR `0x00000001` and `0x10000001` |
+| Cores | PASS — both Cortex-M0+ r0p1 detected, 4 breakpoints / 2 watchpoints each |
+| Halt / resume | PASS — core0 and core1 halted and resumed independently |
+| CPUID | PASS — `0xE000ED00` reads `0x410CC601` on both cores |
+| SRAM access | PASS — write/read `0x20000000` = `0x12345678` |
+| Hardware breakpoint | PASS — breakpoint at SRAM `0x20001000`, `b .`, halted at `0x20001000` |
+| SYSRESETREQ | PASS — both cores reset and halted at `0xEA` |
+| pyOCD 0.46.1 | PASS — probe listed; connect, CPUID and PC read |
+| pyOCD flash | PASS — 1 KiB pattern erased, programmed and read back at `0x10000000`; sector erased afterwards |
+| OpenOCD flash probe | OPEN — `Unknown flash device (ID 0x00184068)` for this board's QSPI flash; use pyOCD or extend the OpenOCD flash-ID table |
+
+The target was in BOOTSEL during the tests.  This is real multi-drop SWD,
+not a single-drop DP.  The Bus Pirate image was `6c263e88` (V4, `-mlarge-code`).
+
 ## Scope timing
 
 | ID | Test | Result |
@@ -117,9 +142,16 @@ For a first target, request 1 MHz for ~357 kHz or 500 kHz for ~250 kHz.
 
 ## Pending and target-dependent
 
-- Target tests: IDCODE, DP/AP access, ACK/WAIT/FAULT, parity, flash
-  erase/program/verify, breakpoints, halt/resume, multi-drop with real DPs,
-  SWO, OpenOCD/pyOCD/GDB sessions.
+- SWO: the Dollatek RP2040 board does not expose a SWO pad; still pending on
+  a target with SWO.
+- OpenOCD flash programming: OpenOCD 0.12 reports `Unknown flash device
+  (ID 0x00184068)` for this board.  pyOCD erase/load/read works.  Either use
+  pyOCD or extend the OpenOCD flash-ID table.
+- Timing on `6c263e88`: the V4 build now uses `-mlarge-code`; the scope
+  numbers above are from `aef50fcb` and were not re-measured.
+- GDB session through OpenOCD or pyOCD: not run; no ARM GDB is installed on
+  this host.
+- nRESET: not wired on this board; `SYSRESETREQ` was used instead.
 
 ## Reuse
 

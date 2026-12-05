@@ -1,22 +1,28 @@
 # CMSIS-DAP v2 SWD probe
 
-**Status: entry/exit, command surface, host discovery, idle exit and wire
-sequences bench-verified; SWD targets and SWO pending.**  On a v4 (final image
-`aef50fcb`): normal CDC boot, `BBIO1`, entry `0x0A` re-enumerates as
-`04D8:FB01`, the 120 s startup timeout restores CDC and `BBIO1`, and `0x0F`
-returns to the terminal.  Over WinUSB/pyusb the full 40-test battery passes,
-including the vendor exit (`8000` reply, CDC restored), an exact 64-byte
-request and malformed-request rejection.  A request followed by idle exits
-after the five-minute budget (measured 295 s) and restores CDC.  The
-AVRISP-MKII `0x08` entry still enumerates `03EB:2104`.  A 1 MHz clock request
-measured **357–370 kHz** on the OWON scope; the sweep is 500 k→250 k,
-250 k→156.25 k and 100 k→71.43 k.  A full 255-bit 0xAA burst has exactly 255
-clocks, LSB-first bits and 0/3.5 V levels.  The wire sequences are captured:
-line reset 56×high, JTAG-to-SWD `0xE79E`, dormant `0xE3BC`, and TARGETSEL with
-parity.  `ResetTarget` takes 20.4 ms (10 ms low + 10 ms settle); the scope
-captures a 10.01 ms low pulse and 3.44 V high on AUX.  pyOCD 0.46.1 and
-OpenOCD 0.12.0 both discover the probe.  SWD with a real target, SWO and the
-final idle value are pending.
+**Status: entry/exit, command surface, host discovery, idle exit, wire
+sequences and an RP2040 multi-drop target bench-validated; SWO and GDB
+sessions pending.**  On a v4 (image `6c263e88`): normal CDC boot, `BBIO1`,
+entry `0x0A` re-enumerates as `04D8:FB01`, the 120 s startup timeout restores
+CDC and `BBIO1`, and `0x0F` returns to the terminal.  Over WinUSB/pyusb the
+no-target battery passes, including the vendor exit (`8000` reply, CDC
+restored), an exact 64-byte request and malformed-request rejection.  A
+request followed by idle exits after the five-minute budget (measured 295 s)
+and restores CDC.  The AVRISP-MKII `0x08` entry still enumerates `03EB:2104`.
+A 1 MHz clock request measured **357-370 kHz** on the OWON scope; the sweep is
+500 k-250 k, 250 k-156.25 k and 100 k-71.43 k.  A full 255-bit 0xAA burst has
+exactly 255 clocks, LSB-first bits and 0/3.5 V levels.  The wire sequences are
+captured: line reset 56-high, JTAG-to-SWD `0xE79E`, dormant `0xE3BC`, and
+TARGETSEL with parity.  `ResetTarget` takes 20.4 ms (10 ms low + 10 ms settle);
+the scope captures a 10.01 ms low pulse and 3.44 V high on AUX.  pyOCD 0.46.1
+and OpenOCD 0.12.0 both discover the probe.
+
+On a Dollatek RP2040 in BOOTSEL mode (USB-powered, GND/SWCLK/SWDIO only),
+OpenOCD and pyOCD attach over multidrop SWD: both Cortex-M0+ cores, halt and
+resume, SRAM read/write, a hardware breakpoint, SYSRESETREQ and pyOCD flash
+erase/program/read all pass.  SWO is not exposed on that board, and OpenOCD's
+flash probe does not recognize its QSPI ID (`0x00184068`); pyOCD programming
+works.  The final idle value and a GDB session remain open.
 
 **Applies to:** Bus Pirate **v4** only (`PIC24FJ256GB106`).  The v3 has no USB
 device port; a v3 build with the feature switch stops with a compile-time
@@ -204,13 +210,18 @@ imported Free-DAP core remains BSD-3-Clause.  See
 
 - nRESET electrical pulse: **PASS** — 10.01 ms low, 3.44 V high; release to the
   next request 11.63 ms (10 ms settle + host gap).
-- SWD with a real target: IDCODE, DP/AP access, parity/ACK, flash programming,
-  breakpoints, halt/resume.
-- SWO capture and multi-drop with real DPs.
-- pyOCD/OpenOCD target sessions and GDB through either host.
+- SWD with a real target: **PASS on a Dollatek RP2040** — multi-drop DP,
+  both Cortex-M0+ cores, halt/resume, SRAM read/write, hardware breakpoint,
+  SYSRESETREQ and pyOCD flash erase/program/read.
+- SWO capture: pending; the RP2040 board does not expose a SWO pad.
+- pyOCD/OpenOCD target sessions: **PASS**; a GDB session through either host
+  is still pending.
+- OpenOCD flash programming: OpenOCD 0.12 reports `Unknown flash device
+  (ID 0x00184068)` for this board; pyOCD works.  Use pyOCD or extend the
+  OpenOCD flash-ID table.
 - Clock calibration: the request is not the actual rate — 1 M→357 kHz,
-  500 k→250 kHz, 250 k→156.25 kHz, 100 k→71.43 kHz.  Decide whether ~357 kHz
-  is acceptable or optimize toward 1 MHz with target ACK/timing validation.
+  500 k→250 kHz, 250 k→156.25 kHz, 100 k→71.43 kHz.  Re-measure on the
+  `-mlarge-code` V4 build before deciding whether ~357 kHz is acceptable.
 - The idle value: five minutes is verified mechanically (295 s) but is short
   for a GDB session.  Recommended: 30 minutes, with the vendor exit for an
   immediate return; no timeout is the alternative.  Record the choice.
